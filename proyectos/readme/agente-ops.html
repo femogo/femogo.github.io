@@ -1,0 +1,246 @@
+<h1 id="langgraph-mcp-ops-assistant">langgraph-mcp-ops-assistant</h1>
+<p><strong>Un agente de soporte técnico que diagnostica incidencias como lo haría un ingeniero de guardia: lee los logs, consulta el runbook, responde citando la fuente y, si no sabe, escala. Todo en local, sin enviar un solo dato a la nube.</strong></p>
+<p>Le escribes <em>«los usuarios reportan error 809 en la VPN»</em> y esto es lo que ocurre, sin intervención humana:</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/0-06-mcp.svg" alt="El agente lee los logs por MCP, consulta el runbook y responde con pasos concretos"></p>
+<p>El agente decide por sí mismo listar los logs, leer el de la VPN filtrando errores, buscar el procedimiento en los manuales internos y redactar el plan. Ninguno de esos pasos está programado en ese orden: los elige el modelo.</p>
+<h2 id="qué-demuestra-este-proyecto">Qué demuestra este proyecto</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Capacidad</th><th>Cómo está resuelta</th><th>Dónde</th></tr></thead><tbody><tr><td><strong>Agente autónomo con herramientas</strong></td><td>Grafo cíclico en LangGraph (<code>StateGraph</code> + <code>ToolNode</code>): el modelo razona, llama herramientas y vuelve a razonar hasta tener la respuesta</td><td><a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/src/hito5_agente.py" target="_blank" rel="noopener"><code>src/hito5_agente.py</code></a></td></tr><tr><td><strong>Servidor MCP propio</strong></td><td>Servidor <code>FastMCP</code> por stdio que expone los logs; el agente descubre sus herramientas en tiempo de ejecución con <code>langchain-mcp-adapters</code></td><td><a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/src/mcp_logs_server.py" target="_blank" rel="noopener"><code>src/mcp_logs_server.py</code></a>, <a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/src/hito6_agente_mcp.py" target="_blank" rel="noopener"><code>src/hito6_agente_mcp.py</code></a></td></tr><tr><td><strong>RAG que no inventa</strong></td><td>ChromaDB persistente + embeddings locales; responde citando el fichero y dice «no tengo información» cuando el dato no está</td><td><a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/src/hito3_rag.py" target="_blank" rel="noopener"><code>src/hito3_rag.py</code></a></td></tr><tr><td><strong>Salidas estructuradas</strong></td><td>El LLM devuelve un objeto Pydantic v2 validado (categoría, prioridad, resumen, pasos), no texto libre</td><td><a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/src/hito2_clasificador.py" target="_blank" rel="noopener"><code>src/hito2_clasificador.py</code></a></td></tr><tr><td><strong>Orquestación declarativa</strong></td><td>Pipeline LCEL con <code>RunnableBranch</code>: clasifica, enruta y resuelve en una sola cadena</td><td><a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/src/hito4_pipeline.py" target="_blank" rel="noopener"><code>src/hito4_pipeline.py</code></a></td></tr><tr><td><strong>Evaluación automática</strong></td><td><em>Golden dataset</em> + LLM-as-a-Judge (fidelidad y utilidad de 1 a 5) + <em>recall</em> de herramientas</td><td><a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/src/hito7_evals.py" target="_blank" rel="noopener"><code>src/hito7_evals.py</code></a></td></tr><tr><td><strong>Observabilidad</strong></td><td>Callback propio que guarda cada paso (latencias, herramientas, salidas) en JSON; compatible con LangSmith</td><td><a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/src/hito7_observabilidad.py" target="_blank" rel="noopener"><code>src/hito7_observabilidad.py</code></a></td></tr><tr><td><strong>Seguridad</strong></td><td>La herramienta MCP de lectura de logs bloquea el <em>path traversal</em>, con test que lo comprueba</td><td><a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/tests/test_hito6.py" target="_blank" rel="noopener"><code>tests/test_hito6.py</code></a></td></tr><tr><td><strong>Tests sin depender del LLM</strong></td><td>16 tests; el grafo y el pipeline se prueban con modelos simulados, así son rápidos y deterministas</td><td><a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/tests/" target="_blank" rel="noopener"><code>tests/</code></a></td></tr></tbody></table></div>
+<p>Funciona con un modelo pequeño (<code>gemma4:e2b</code>, 4,6 GB) servido por Ollama: no hace falta GPU, ni clave de API, ni cuenta en ningún servicio.</p>
+<h2 id="arquitectura">Arquitectura</h2>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/mermaid-0.svg" class="diag" style="--w:1832px" alt="Diagrama"></p>
+<p>El bucle <code>Agente ⇄ ToolNode</code> es el núcleo: el modelo puede encadenar tantas herramientas como necesite antes de contestar. Las herramientas de logs viven en un proceso aparte (el servidor MCP), de modo que cualquier otro cliente MCP podría usarlas sin tocar el agente.</p>
+<h2 id="puesta-en-marcha">Puesta en marcha</h2>
+<h3 id="requisitos">Requisitos</h3>
+<ul>
+<li><strong>Python 3.11 o superior</strong></li>
+<li><strong><a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama</a></strong> instalado y en ejecución</li>
+<li>Unos <strong>5 GB de disco</strong> para los dos modelos</li>
+</ul>
+<h3 id="instalación">Instalación</h3>
+<pre><code class="language-bash">git clone https://github.com/femogo/langgraph-mcp-ops-assistant.git
+cd langgraph-mcp-ops-assistant
+
+ollama pull gemma4:e2b
+ollama pull nomic-embed-text
+
+python -m venv .venv
+source .venv/bin/activate        # En Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+pytest -q
+</code></pre>
+<p>Si todo está bien verás esto:</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/1-00-instalacion.svg" alt="Instalación: descarga de modelos, entorno virtual y 16 tests en verde"></p>
+<blockquote>
+<p>[!IMPORTANT]</p>
+<ul>
+<li>Ejecuta siempre los comandos <strong>desde la raíz del repositorio</strong> y con <code>python -m src.…</code> (no <code>python src/…</code>): los módulos se importan entre sí como paquete.</li>
+<li>Ollama tiene que estar arrancado. Uno de los tests (<code>test_hito3</code>) calcula embeddings reales con <code>nomic-embed-text</code>.</li>
+<li>Sigue el orden de los pasos la primera vez: el <strong>paso 3 crea la base vectorial</strong> <code>chroma_db/</code> que usan los pasos 4 a 7.</li>
+</ul>
+</blockquote>
+<h2 id="recorrido-paso-a-paso">Recorrido paso a paso</h2>
+<p>El proyecto está construido en siete hitos; cada uno añade una pieza sobre el anterior y se puede ejecutar por separado. Las capturas son salidas reales de cada comando, recortadas donde aparece <code>[...]</code>. Los tiempos dependen de tu máquina y el texto exacto puede variar entre ejecuciones.</p>
+<h3 id="paso-1--conexión-con-el-modelo-y-telemetría">Paso 1 · Conexión con el modelo y telemetría</h3>
+<pre><code class="language-bash">python -m src.hito1_conexion
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/mermaid-1.svg" class="diag" style="--w:744px" alt="Diagrama"></p>
+<p>La cadena LCEL más pequeña posible (<code>prompt | llm</code>). Sirve para comprobar que Ollama responde y para medir latencia y consumo de tokens.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/2-01-conexion.svg" alt="Paso 1: respuesta del modelo con latencia y tokens"></p>
+<h3 id="paso-2--clasificar-una-incidencia-con-salida-estructurada">Paso 2 · Clasificar una incidencia con salida estructurada</h3>
+<pre><code class="language-bash">python -m src.hito2_clasificador
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/mermaid-2.svg" class="diag" style="--w:1021px" alt="Diagrama"></p>
+<p>El modelo no devuelve prosa, sino un objeto <code>IncidenciaTecnica</code> con valores acotados (<code>Literal</code>) y longitudes validadas. Si el modelo se saliera del esquema, falla la validación en lugar de propagarse un dato malo.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/3-02-clasificador.svg" alt="Paso 2: ticket clasificado y JSON validado"></p>
+<h3 id="paso-3--rag-local-sobre-los-runbooks">Paso 3 · RAG local sobre los runbooks</h3>
+<pre><code class="language-bash">python -m src.hito3_rag
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/mermaid-3.svg" class="diag" style="--w:1523px" alt="Diagrama"></p>
+<p>La primera ejecución indexa los manuales en <code>chroma_db/</code>; las siguientes cargan la base desde disco. Fíjate en la segunda pregunta: pide una contraseña que no está en los manuales y el sistema <strong>se niega a inventarla</strong>.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/4-03-rag.svg" alt="Paso 3: respuesta con cita del runbook y negativa a inventar"></p>
+<h3 id="paso-4--pipeline-completo-clasificar-enrutar-y-resolver">Paso 4 · Pipeline completo: clasificar, enrutar y resolver</h3>
+<pre><code class="language-bash">python -m src.hito4_pipeline
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/mermaid-4.svg" class="diag" style="--w:1068px" alt="Diagrama"></p>
+<p>Una sola cadena LCEL une los pasos 2 y 3. La clasificación además enriquece la consulta de búsqueda. Hay dos redes de seguridad: lo que se clasifica como <code>otro</code> se escala sin pasar por el modelo, y lo que llega al RAG sin runbook aplicable recibe una respuesta fija de escalado. En la captura, el ticket de la licencia de Photoshop cae en la segunda.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/5-04-pipeline.svg" alt="Paso 4: un ticket resuelto con el runbook y otro escalado"></p>
+<h3 id="paso-5--agente-autónomo-en-langgraph">Paso 5 · Agente autónomo en LangGraph</h3>
+<pre><code class="language-bash">python -m src.hito5_agente
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/mermaid-5.svg" class="diag" style="--w:764px" alt="Diagrama"></p>
+<p>Aquí el flujo deja de estar fijado en el código: el modelo decide qué herramientas usar y en qué orden. En el primer caso comprueba el servicio y consulta el manual; en el segundo entiende que no puede resolverlo y abre un ticket de escalado.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/6-05-agente.svg" alt="Paso 5: el agente elige herramientas y escala cuando toca"></p>
+<blockquote>
+<p>El estado de los servicios y el ticket de escalado están simulados dentro de las propias herramientas: es una demo, no se conecta a sistemas reales.</p>
+</blockquote>
+<h3 id="paso-6--servidor-mcp-de-logs">Paso 6 · Servidor MCP de logs</h3>
+<pre><code class="language-bash">python -m src.hito6_agente_mcp
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/mermaid-6.svg" class="diag" style="--w:737px" alt="Diagrama"></p>
+<p>No hace falta arrancar el servidor a mano: el cliente lo lanza como subproceso y descubre sus herramientas al vuelo. El agente combina esas herramientas remotas con las locales del paso 5. La salida es la captura que abre este README.</p>
+<p>Para probar el servidor por separado con el inspector oficial de MCP:</p>
+<pre><code class="language-bash">npx @modelcontextprotocol/inspector python src/mcp_logs_server.py
+</code></pre>
+<h3 id="paso-7--observabilidad-y-evaluación-automática">Paso 7 · Observabilidad y evaluación automática</h3>
+<pre><code class="language-bash">python -m src.hito7_evals
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/mermaid-7.svg" class="diag" style="--w:936px" alt="Diagrama"></p>
+<p>Cada caso del dataset se ejecuta con el agente real. Un callback registra todos los pasos en <code>data/trazas/</code>, se calcula qué proporción de las herramientas esperadas se usaron y un segundo LLM puntúa la respuesta contra el criterio esperado.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-ops/7-07-evals.svg" alt="Paso 7: puntuaciones del juez y traza JSON de la ejecución"></p>
+<p>Las notas no son todas altas, y esa es la utilidad: la evaluación detecta dónde flojea un modelo de 4,6 GB en lugar de dar por buena cualquier respuesta.</p>
+<p><strong>LangSmith (opcional).</strong> Para ver las trazas en LangSmith en vez de solo en JSON, exporta las variables en la terminal antes de ejecutar:</p>
+<pre><code class="language-bash">export LANGCHAIN_TRACING_V2=true
+export LANGSMITH_API_KEY=tu_clave
+export LANGCHAIN_PROJECT=tadru
+</code></pre>
+<h2 id="tests">Tests</h2>
+<pre><code class="language-bash">pytest -v
+</code></pre>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Fichero</th><th>Qué comprueba</th></tr></thead><tbody><tr><td><code>test_conexion.py</code></td><td>Modelo de métricas de la llamada</td></tr><tr><td><code>test_hito2.py</code></td><td>El esquema rechaza prioridades inválidas y resúmenes demasiado cortos</td></tr><tr><td><code>test_hito3.py</code></td><td>Troceado con metadatos y recuperación semántica (usa embeddings reales)</td></tr><tr><td><code>test_hito4.py</code></td><td>Las dos ramas del pipeline; verifica que la rama de escalado <strong>no</strong> consulta ChromaDB</td></tr><tr><td><code>test_hito5.py</code></td><td>Las herramientas y el ciclo completo <code>agente → herramientas → agente</code> con un modelo simulado</td></tr><tr><td><code>test_hito6.py</code></td><td>Herramientas MCP, bloqueo de <em>path traversal</em> y descubrimiento por stdio</td></tr><tr><td><code>test_hito7.py</code></td><td>El auditor escribe la traza y el esquema del juez valida</td></tr></tbody></table></div>
+<h2 id="estructura">Estructura</h2>
+<pre><code>src/
+  hito1_conexion.py         Conexión con Ollama, latencia y tokens
+  hito2_clasificador.py     Clasificador con salida estructurada (Pydantic v2)
+  hito3_rag.py              Indexado y consulta RAG sobre ChromaDB
+  hito4_pipeline.py         Pipeline LCEL: clasificar → enrutar → resolver
+  hito5_agente.py           Agente LangGraph con herramientas
+  mcp_logs_server.py        Servidor MCP (FastMCP, stdio) para leer logs
+  hito6_agente_mcp.py       Agente con herramientas MCP + locales
+  hito7_observabilidad.py   Callback de trazas en JSON
+  hito7_evals.py            Golden dataset y LLM-as-a-Judge
+data/
+  runbooks/                 Manuales que alimentan el RAG
+  logs/                     Logs de ejemplo que expone el servidor MCP
+tests/                      Un fichero de tests por hito
+</code></pre>
+<h2 id="problemas-frecuentes">Problemas frecuentes</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Síntoma</th><th>Causa y solución</th></tr></thead><tbody><tr><td><code>ModuleNotFoundError: No module named 'src'</code></td><td>Estás fuera de la raíz o usando <code>python src/…</code>. Usa <code>python -m src.hito…</code> desde la raíz</td></tr><tr><td><code>ConnectionError</code> o <code>Connection refused</code> en el puerto 11434</td><td>Ollama no está arrancado. Ábrelo o ejecuta <code>ollama serve</code></td></tr><tr><td><code>model "gemma4:e2b" not found</code></td><td>Falta <code>ollama pull gemma4:e2b</code> (o <code>nomic-embed-text</code> en los pasos con RAG)</td></tr><tr><td>El agente dice que no encuentra procedimientos</td><td>No existe <code>chroma_db/</code>. Ejecuta primero el paso 3</td></tr><tr><td>Cambias un runbook y la respuesta no cambia</td><td>La base vectorial ya está creada. Borra la carpeta <code>chroma_db/</code> y repite el paso 3</td></tr><tr><td>Va muy lento</td><td>Es un LLM en local: entre unos segundos y un minuto por paso según el equipo</td></tr></tbody></table></div>
+<h2 id="sobre-el-proyecto">Sobre el proyecto</h2>
+<p>Proyecto de aprendizaje desarrollado por hitos con un asistente de programación (Gemini), bajo reglas escritas en <a href="https://github.com/femogo/langgraph-mcp-ops-assistant/blob/HEAD/GEMINI.md" target="_blank" rel="noopener"><code>GEMINI.md</code></a>: solo LCEL y LangGraph (nada de cadenas heredadas), sin dependencias de GPU y con tests en cada hito. El nombre interno del proyecto es <em>tadru</em>.</p>
+<p><strong>Autor:</strong> Fernando Morales · <a href="https://femogo.github.io" target="_blank" rel="noopener">femogo.github.io</a> · <a href="https://github.com/femogo" target="_blank" rel="noopener">GitHub</a></p>

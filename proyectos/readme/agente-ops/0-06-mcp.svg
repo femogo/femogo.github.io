@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 821 562" width="821" role="img" aria-label="python -m src.hito6_agente_mcp">
+<rect width="821" height="562" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M0 34h821" stroke="#30363d"/>
+<circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
+<text x="410.5" y="22" text-anchor="middle" fill="#8b949e" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12">python -m src.hito6_agente_mcp</text>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,Liberation Mono,monospace" font-size="13" xml:space="preserve">
+<text x="18" y="52" fill="#7ee787" font-weight="600">$ python -m src.hito6_agente_mcp</text>
+<text x="18" y="71" fill="#e6edf3">Ejecutando agente con herramientas MCP...</text>
+<text x="18" y="109" fill="#e6edf3">🔌 Herramientas MCP cargadas dinámicamente: ['listar_logs', 'leer_log']</text>
+<text x="18" y="128" fill="#e6edf3">🛠️  El agente llamó a: listar_logs({})</text>
+<text x="18" y="147" fill="#e6edf3">📦 Resultado (listar_logs): [{'type': 'text', 'text': 'Archivos de log disponibles: vpn_daemon.log,</text>
+<text x="18" y="166" fill="#e6edf3">  payments.log', ...</text>
+<text x="18" y="185" fill="#e6edf3">🛠️  El agente llamó a: leer_log({'nombre_archivo': 'vpn_daemon.log', 'solo_errores': True})</text>
+<text x="18" y="204" fill="#e6edf3">📦 Resultado (leer_log): [{'type': 'text', 'text': '2026-11-14 09:45:19 WARN [strongswan] DPD timeout</text>
+<text x="18" y="223" fill="#e6edf3">   detected from peer 203.0.113.42 ...</text>
+<text x="18" y="242" fill="#e6edf3">🛠️  El agente llamó a: consultar_runbooks({'consulta': 'error 809 VPN'})</text>
+<text x="18" y="261" fill="#e6edf3">📦 Resultado (consultar_runbooks): [data/runbooks/red_vpn.md]: # Protocolo de Recuperación de VPN</text>
+<text x="18" y="280" fill="#e6edf3">  Corporativa (IPsec)...</text>
+<text x="18" y="318" fill="#e6edf3">⏱️ Tiempo total: 44.12 s</text>
+<text x="18" y="356" fill="#e6edf3">🤖 Respuesta final:</text>
+<text x="18" y="375" fill="#e6edf3">1.  **Inspección de Logs:** [...] encontré el siguiente registro:</text>
+<text x="18" y="394" fill="#e6edf3">        2026-11-14 09:46:02 ERROR [strongswan] UDP port 4500 unreachable - clients reporting Error</text>
+<text x="18" y="413" fill="#e6edf3">          809</text>
+<text x="18" y="432" fill="#e6edf3">    Esto confirma que el error 809 está relacionado con la **inaccesibilidad del puerto UDP 4500**.</text>
+<text x="18" y="451" fill="#e6edf3">2.  **Consulta del Runbook:** [...] el problema suele deberse a un bloqueo en el puerto **UDP 4500**</text>
+<text x="18" y="470" fill="#e6edf3">   del firewall perimetral o a la caída del demonio local.</text>
+<text x="18" y="508" fill="#e6edf3">**Paso 1: Verificación del Firewall Perimetral** [...]</text>
+<text x="18" y="527" fill="#e6edf3">**Paso 2: Verificación del Servicio Local (Daemon)** [...]</text>
+</g></svg>

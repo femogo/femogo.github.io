@@ -1,0 +1,230 @@
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-musical/0-banner.png" alt="Producción musical"></p>
+<h1 id="producción-musical--un-daw-en-el-navegador-con-ia-generativa">Producción musical — un DAW en el navegador con IA generativa</h1>
+<p>Le pides una canción hablando —«un drum and bass melancólico en Fa menor, dos
+minutos y medio, con esta letra»— y devuelve audio real. A partir de ahí se
+trabaja como en cualquier estación de audio: pistas, clips, piano roll,
+sintetizadores, mezclador con envíos, automatización y exportación.</p>
+<p>Todo el cómputo ocurre en local, en un contenedor LXC de Proxmox con una
+<strong>RTX 4060 de 8 GB</strong>. No hay ninguna llamada a una API de pago.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-musical/1-demo-daw.gif" alt="El DAW en marcha"></p>
+<blockquote>
+<h3 id="este-código-lo-escribió-una-ia">Este código lo escribió una IA</h3>
+<p>No escribí ni una línea de este repositorio. Lo escribió <strong>Claude</strong>,
+dirigido por mí a lo largo de nueve fases y un rediseño completo de la
+interfaz. Yo puse el objetivo, las restricciones que no se negocian y el
+criterio de cuándo algo estaba mal; la IA puso el código.</p>
+<p>La crónica de la construcción, <strong>narrada por la propia IA</strong> —con los errores
+que cometió y lo que hubo que tirar—, está en
+<a href="https://github.com/femogo/estudio-musical-ia/blob/HEAD/docs/COMO-SE-CONSTRUYO.md" target="_blank" rel="noopener">docs/COMO-SE-CONSTRUYO.md</a>.</p>
+<p>Uno de los seis proyectos de
+<a href="https://github.com/femogo/laboratorio-ia-local" target="_blank" rel="noopener">laboratorio-ia-local</a>.</p>
+</blockquote>
+<hr>
+<h2 id="lo-que-lo-hace-distinto">Lo que lo hace distinto</h2>
+<p><strong>Es un DAW de verdad, no un formulario que llama a un modelo.</strong> El criterio de
+salida del proyecto era que alguien que no lo ha visto nunca pudiera sentarse,
+generar una canción, separarla en pistas, cortar un clip, dibujar una melodía,
+subir un fader y exportar el resultado sin que nadie le explicara nada.</p>
+<p><strong>Un solo motor de mezcla.</strong> El grafo de audio existe una única vez, en
+JavaScript. El navegador reproduce en tiempo real con <code>AudioContext</code> y exporta
+con <code>OfflineAudioContext</code>: mismo grafo, mismo código, mismos coeficientes. No
+hay un segundo motor en Python que «suene parecido», porque dos motores
+divergen siempre y ese fallo es indepurable.</p>
+<p>El reparto, en una frase: <strong>el servidor produce y consume ficheros de audio; el
+navegador los coloca en el tiempo, los suena y los mezcla.</strong></p>
+<p><strong>Sin paso de compilación en el frontend.</strong> Módulos ES servidos tal cual. Nada
+de bundlers, ni React, ni <code>node_modules</code> en el navegador.</p>
+<hr>
+<h2 id="pantallas">Pantallas</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-musical/2-01-crear.png" alt="Crear"></td><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-musical/3-02-estudio-timeline.png" alt="Estudio"></td></tr><tr><td><strong>Crear</strong> — se describe la canción en lenguaje natural; un LLM local traduce esa frase a una especificación musical validada.</td><td><strong>Estudio</strong> — línea de tiempo con las cuatro pistas de una separación, marcadores de sección y ondas dibujadas.</td></tr><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-musical/4-03-mezclador.png" alt="Mezclador"></td><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-musical/5-04-piano-roll.png" alt="Piano roll"></td></tr><tr><td><strong>Mezclador</strong> — canales con inserciones, dos envíos, panorama y medición LUFS en el maestro.</td><td><strong>Piano roll</strong> — edición de notas para las pistas de instrumento.</td></tr><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-musical/6-05-biblioteca.png" alt="Biblioteca"></td><td><a href="https://github.com/femogo/estudio-musical-ia/blob/HEAD/docs/capturas/06-manual.jpg" target="_blank" rel="noopener"><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-musical/0-banner.png" alt="Manual"></a></td></tr><tr><td><strong>Biblioteca</strong> — todo lo producido, con BPM, tonalidad y duración.</td><td><strong>Manual</strong> — <a href="https://github.com/femogo/estudio-musical-ia/blob/HEAD/docs/capturas/06-manual.jpg" target="_blank" rel="noopener">documentación de usuario integrada</a>.</td></tr></tbody></table></div>
+<hr>
+<h2 id="escuchar-el-resultado">Escuchar el resultado</h2>
+<p>Cuatro fragmentos generados por el sistema, sin edición posterior
+(<a href="https://github.com/femogo/estudio-musical-ia/blob/HEAD/docs/ejemplos" target="_blank" rel="noopener"><code>docs/ejemplos/</code></a>):</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Muestra</th><th>Qué demuestra</th></tr></thead><tbody><tr><td><a href="https://github.com/femogo/estudio-musical-ia/blob/HEAD/docs/ejemplos/bolero.mp3" target="_blank" rel="noopener"><code>bolero.mp3</code></a></td><td><code>text2music</code> desde una descripción en castellano</td></tr><tr><td><a href="https://github.com/femogo/estudio-musical-ia/blob/HEAD/docs/ejemplos/jazz-bossa-nova.mp3" target="_blank" rel="noopener"><code>jazz-bossa-nova.mp3</code></a></td><td>Estructura y armonía coherentes en un género con acordes complejos</td></tr><tr><td><a href="https://github.com/femogo/estudio-musical-ia/blob/HEAD/docs/ejemplos/rock-blues-flamenco.mp3" target="_blank" rel="noopener"><code>rock-blues-flamenco.mp3</code></a></td><td>Mezcla de géneros a partir de una frase</td></tr><tr><td><a href="https://github.com/femogo/estudio-musical-ia/blob/HEAD/docs/ejemplos/rumba-flamenca-repintado.mp3" target="_blank" rel="noopener"><code>rumba-flamenca-repintado.mp3</code></a></td><td><strong><code>repaint</code></strong>: se rehace sólo un tramo de la canción y el resto queda intacto</td></tr></tbody></table></div>
+<hr>
+<h2 id="arquitectura">Arquitectura</h2>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-musical/mermaid-0.svg" class="diag" style="--w:915px" alt="Diagrama"></p>
+<hr>
+<h2 id="la-restricción-que-manda-8-gb-de-vram">La restricción que manda: 8 GB de VRAM</h2>
+<p>Esta es la parte interesante del proyecto y la que condiciona todas las
+decisiones de diseño. Medido en la máquina, no estimado:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Recurso</th><th>Total</th><th>Disponible de verdad</th></tr></thead><tbody><tr><td>VRAM</td><td>7,61 GiB</td><td>~7,5 GiB con ComfyUI parado</td></tr><tr><td>RAM</td><td>20 GB</td><td>~18,7 GB con ComfyUI parado; ~6 GB con él vivo</td></tr><tr><td>Swap</td><td>8 GB</td><td><strong>0 — agotado</strong></td></tr></tbody></table></div>
+<p>ACE-Step 3.5B en bfloat16 ocupa unos 7 GB. En una tarjeta de 8 GB no cabe junto
+a sus codificadores, así que <code>cpu_offload=True</code> es obligatorio: los pesos viven
+en RAM y suben a la GPU por etapas. Eso traslada el cuello de botella a la RAM.</p>
+<p>De ahí salen cuatro reglas que el código respeta sin excepción:</p>
+<ol>
+<li><strong>Un trabajo pesado a la vez.</strong> La cola tiene un único worker. Dos modelos
+simultáneos no son «más lentos»: son un OOM.</li>
+<li><strong>Ollama se descarga antes de generar.</strong> <code>qwen3:8b</code> ocupa ~5 GB de VRAM.
+Toda petición va con <code>keep_alive: 0</code> y antes de cargar ACE-Step se ejecuta
+<code>ollama stop</code>. Vive en un solo sitio, <code>servidor/gpu.py</code>.</li>
+<li><strong>Se comprueba la RAM antes de encolar.</strong> Con menos de 11 GB libres el
+trabajo se rechaza con un mensaje que dice exactamente qué hay que parar. No
+se intenta y se reza: un OOM se lleva por delante procesos ajenos.</li>
+<li><strong>Si algo va a tardar, se dice cuánto.</strong> Cada trabajo publica progreso real
+por SSE. Una barra parada tres minutos es un fallo de producto.</li>
+</ol>
+<hr>
+<h2 id="lo-que-expone-de-ace-step">Lo que expone de ACE-Step</h2>
+<p>El pipeline trae bastante más que «genera una canción». Se expone todo:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Tarea</th><th>Qué permite</th></tr></thead><tbody><tr><td><code>text2music</code></td><td>Generar desde cero a partir de descripción y letra</td></tr><tr><td><code>repaint</code></td><td><strong>Rehacer sólo un tramo</strong> de la canción sin tocar el resto</td></tr><tr><td><code>edit</code></td><td>Cambiar género o letra manteniendo la estructura</td></tr><tr><td><code>audio2audio</code></td><td>Variar a partir de un clip que ya está en la línea de tiempo</td></tr><tr><td>retake</td><td>«Otra toma», con la variación que se pida</td></tr></tbody></table></div>
+<p><code>repaint</code> sobre la selección de la línea de tiempo es la función que más
+diferencia esto de una web de generación al uso.</p>
+<hr>
+<h2 id="estructura">Estructura</h2>
+<pre><code>servidor/          FastAPI en el 7777
+  cola.py          cola de trabajos: un worker, secuencial, cancelable, SSE
+  gpu.py           candado de GPU y RAM; descarga de ollama
+  db.py            SQLite en WAL, una conexión por hilo
+motores/           lo que necesita GPU o CPU pesada
+  acestep.py       envoltorio del pipeline de generación
+  stems.py         separación con Demucs htdemucs_ft
+  prompt.py        ollama → especificación musical validada
+  analisis.py      BPM, tonalidad, troceo en compases
+  exportar.py      ffmpeg: mp3/flac, loudnorm, zip de stems
+web/js/audio/      motor · reloj · grafo · sintes · efectos · mezclador
+web/js/ui/         línea de tiempo · piano roll · mezclador · inspector
+pruebas/           verificación con audio real y con navegador
+</code></pre>
+<hr>
+<h2 id="arrancar">Arrancar</h2>
+<p>Requiere una GPU NVIDIA con CUDA, <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a> y ~30 GB de
+disco para los pesos.</p>
+<pre><code class="language-bash">./run.sh
+</code></pre>
+<p>La interfaz queda en <code>http://localhost:7777</code>. El recorrido completo está en
+<a href="https://github.com/femogo/estudio-musical-ia/blob/HEAD/docs/TUTORIAL.md" target="_blank" rel="noopener">docs/TUTORIAL.md</a>.</p>
+<hr>
+<h2 id="estado">Estado</h2>
+<p>Proyecto <strong>completo y en uso</strong>: las nueve fases del plan original y las cuatro
+del rediseño de interfaz están cerradas y verificadas con medidas reales.</p>
+<p>La interfaz se rehízo entera: antes era una columna de 8.639 px —15,7 pantallas
+de scroll, con el registro de la cola ocupando el 49 % de la superficie— y ahora
+es la disposición de un DAW <strong>en una pantalla exacta, sin scroll de documento</strong>.</p>
+<p>Lo que no hace: no hay grabación por micrófono, ni edición destructiva de audio,
+ni soporte MIDI externo.</p>
+<hr>
+<h2 id="notas">Notas</h2>
+<p>Es un proyecto personal de aprendizaje, construido con asistencia de IA y
+documentado a medida que se hacía —<code>PLAN.md</code> para las fases, <code>BITACORA.md</code> para
+lo que se midió en cada sesión y <code>ESTADO.md</code> para saber dónde se retomaba—. Esa
+documentación se conserva en el repositorio.</p>
+<p><code>servicios/acestep/</code> es <a href="https://github.com/ace-step/ACE-Step" target="_blank" rel="noopener">ACE-Step</a>
+clonado sin parchear, y no se versiona aquí.</p>
+<h2 id="licencia">Licencia</h2>
+<p><a href="https://github.com/femogo/estudio-musical-ia/blob/HEAD/LICENSE" target="_blank" rel="noopener">MIT</a>. El código de terceros que integra —ACE-Step, Demucs— mantiene
+la suya.</p>

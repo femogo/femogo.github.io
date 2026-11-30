@@ -1,0 +1,587 @@
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-voz/0-banner.png" alt="Estudio de voz"></p>
+<h1 id="musica--estudio-local-de-inteligencia-musical">Musica — estudio local de inteligencia musical</h1>
+<p>Clona una voz a partir de unas grabaciones y le hace leer cualquier texto; o
+coge una canción, la separa en pistas, pasa la voz por un modelo entrenado con
+la tuya y vuelve a mezclarla.</p>
+<p>Todo en local, en un contenedor LXC de Proxmox con una <strong>RTX 4060 de 8 GB</strong>. Sin
+llamadas a APIs de pago y con una restricción de licencia que condicionó cada
+elección de modelo: <strong>todo lo que se usa permite uso comercial</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-voz/1-01-inicio.png" alt="Inicio"></th><th><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-voz/2-02-voz.png" alt="Clonación de voz"></th></tr></thead><tbody><tr><td><strong>Inicio</strong> — los módulos disponibles.</td><td><strong>01 · Clonación de voz</strong> — perfiles, análisis de la referencia y lectura.</td></tr><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-voz/3-03-canto.png" alt="Canto"></td><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-voz/4-04-voz-movil.png" alt="En móvil"></td></tr><tr><td><strong>02 · Canto con tu voz</strong> — separación, conversión de timbre y remezcla.</td><td>La interfaz responde en móvil.</td></tr></tbody></table></div>
+<blockquote>
+<h3 id="este-código-lo-escribió-una-ia">Este código lo escribió una IA</h3>
+<p>No escribí ni una línea de este repositorio. Lo escribió <strong>Claude</strong>,
+dirigido por mí a lo largo de varias sesiones. Yo puse el objetivo, las
+restricciones que no se negocian y el criterio de cuándo algo estaba mal; la
+IA puso el código.</p>
+<p>La crónica de la construcción, <strong>narrada por la propia IA</strong> —con los errores
+que cometió y lo que hubo que tirar—, está en
+<a href="https://github.com/femogo/estudio-voz-ia/blob/HEAD/docs/COMO-SE-CONSTRUYO.md" target="_blank" rel="noopener">docs/COMO-SE-CONSTRUYO.md</a>.</p>
+<p>Uno de los seis proyectos de
+<a href="https://github.com/femogo/laboratorio-ia-local" target="_blank" rel="noopener">laboratorio-ia-local</a>.</p>
+</blockquote>
+<hr>
+<h2 id="arquitectura">Arquitectura</h2>
+<p>Dos módulos sobre una infraestructura común. Lo compartido no está ahí por
+simetría: la cola, el gestor de modelos y el lector de audio por trozos son
+justamente lo que permite que tres modelos que no caben juntos convivan en 8 GB.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-voz/mermaid-0.svg" class="diag" style="--w:541px" alt="Diagrama"></p>
+<p><strong>Por qué Applio vive aparte:</strong> fija <code>torch 2.11</code> y <code>numpy 2.4</code>; aquí mandan
+<code>torch 2.6+cu124</code> y <code>numpy 1.26</code>, que es lo que dejó instalar Chatterbox. Numpy 1
+y 2 no conviven en un intérprete. Así que Applio tiene su propio venv y se le
+habla desde fuera —por CLI para entrenar, por un proceso vivo con protocolo de
+líneas JSON para convertir—. Cargar el modelo en cada bloque multiplicaría el
+tiempo: medido, 7,9 s la primera conversión y 2,1 s las siguientes.</p>
+<hr>
+<h2 id="licencias-la-restricción-que-eligió-los-modelos">Licencias: la restricción que eligió los modelos</h2>
+<p>Buena parte de los modelos de voz que suenan mejor no se pueden usar
+comercialmente, y eso descartó a los candidatos obvios:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Modelo</th><th>Licencia</th><th>Veredicto</th></tr></thead><tbody><tr><td><strong>Chatterbox Multilingual v3</strong></td><td>MIT en código <strong>y pesos</strong></td><td><strong>Elegido</strong></td></tr><tr><td>F5-TTS</td><td>Checkpoints CC-BY-NC-4.0 (heredado de Emilia)</td><td>Descartado</td></tr><tr><td>Fish Speech</td><td>Fish Audio Research License</td><td>Descartado</td></tr><tr><td>XTTS-v2</td><td>Coqui Public Model License</td><td>Descartado</td></tr><tr><td><strong>Applio 3.6.4</strong> (RVC)</td><td>MIT, sin <code>fairseq</code>, Python 3.12</td><td><strong>Elegido</strong></td></tr></tbody></table></div>
+<p><code>fairseq</code> es la razón por la que media docena de forks de RVC se quedaron
+clavados en Python 3.10 y torch viejo. Applio lo quitó, y eso es lo que lo hace
+instalable hoy.</p>
+<hr>
+<h2 id="arrancar">Arrancar</h2>
+<pre><code class="language-bash">./run.sh          # http://localhost:8080
+./run.sh 9000     # otro puerto
+</code></pre>
+<p>El recorrido paso a paso está en <a href="https://github.com/femogo/estudio-voz-ia/blob/HEAD/docs/TUTORIAL.md" target="_blank" rel="noopener">docs/TUTORIAL.md</a>.</p>
+<hr>
+<h2 id="estructura">Estructura</h2>
+<pre><code>server/             infraestructura compartida por todos los módulos
+  config.py         rutas, límites y ajustes por variable de entorno
+  db.py             SQLite (WAL, una conexión por hilo, altas de columna)
+  jobs.py           cola de trabajos: un worker, ejecución secuencial, cancelación
+  models.py         gestor de modelos: carga perezosa y descarga por inactividad
+  audio.py          lectura y escritura por trozos, ventanas con solape, crossfade
+  separacion.py     separación de fuentes con Demucs (htdemucs_ft)
+  storage.py        subidas validadas por contenido
+  api.py            /api/jobs — listar, ver, cancelar, borrar, ficheros, SSE
+  app.py            monta la web, los módulos y /api/health
+modules/voz/        módulo de clonación de voz
+  engine.py         interfaz MotorVoz + adaptador de Chatterbox
+  analysis.py       análisis del audio de referencia y veredicto
+  api.py            /api/voz — perfiles y síntesis
+  web/              lo que sólo es suyo
+modules/canto/      módulo de canto por conversión de timbre
+  rvc.py            puente con Applio: entrenamiento e inferencia
+  engine.py         separar → convertir → volver a mezclar
+  dataset.py        preparación del material antes de entrenar
+  tono.py           tesitura del material: ¿canta o sólo habla?
+  api.py            /api/canto — voces, canciones y voces secas
+  web/              lo que sólo es suyo
+servicios/          lo que no cabe en el entorno principal
+  applio/           Applio 3.6.4 con su propio venv (torch 2.11, numpy 2)
+  rvc_worker.py     proceso de conversión, protocolo de líneas JSON
+web/assets/
+  styles.css        el mar y la pantalla inicial
+  modulo.css        el chrome de un módulo, común a los dos
+pruebas/            verificación con navegador y con audio real
+data/               perfiles, voces, salidas, base de datos y pesos (.gitignore)
+</code></pre>
+<h2 id="infraestructura-compartida">Infraestructura compartida</h2>
+<p><strong>Cola de trabajos.</strong> Un único worker: con 8 GB, dos trabajos a la vez sólo
+consiguen que no quepa ninguno. Estados <code>pendiente / en_curso / terminado / fallido</code>, con progreso 0-100, mensaje, ruta del resultado y la traza completa
+si falla. Todo en SQLite, así que sobrevive a un reinicio; los trabajos que se
+quedaron <code>en_curso</code> al morir el proceso se marcan como fallidos al arrancar.</p>
+<pre><code class="language-python">from server.jobs import cola
+
+cola.registrar("mi.tipo", manejador)          # al importar el módulo
+cola.encolar("mi.tipo", {"parametro": 1})     # desde un endpoint
+
+def manejador(trabajo, progreso):
+    progreso.paso(40, "A mitad")
+    return str(ruta_del_resultado)
+</code></pre>
+<p>Un trabajo se puede <strong>cancelar</strong>. No se mata el hilo: se le pide, y el manejador
+sale por su propio pie en el siguiente punto seguro —entre épocas, entre bloques
+de audio—, que es donde lo que hay en disco está entero. Por eso cancelar un
+entrenamiento no corrompe el checkpoint.</p>
+<pre><code class="language-python">progreso.comprobar()          # lanza Cancelado si han pedido parar
+progreso.paso(40, "A mitad", epoca=12, restante_s=310)
+</code></pre>
+<p>Lo que se pasa por palabras clave a <code>paso()</code> viaja hasta la interfaz por el mismo
+SSE, pero no se guarda en SQLite: cambia cada pocos segundos y sólo importa en
+vivo.</p>
+<p><strong>Gestor de modelos.</strong> Uno cargado a la vez; cargar otro descarga el anterior,
+en el acto y no por temporizador. Un vigilante además lo saca de la VRAM tras 10
+minutos sin uso (<code>MUSICA_MINUTOS_INACTIVIDAD</code>). Registra en el log la VRAM antes
+y después de cada carga y descarga.</p>
+<pre><code class="language-python">from server.models import gestor
+
+gestor.registrar("mi_modelo", cargador)
+with gestor.usar("mi_modelo") as modelo:      # mientras dure, nadie lo descarga
+    ...
+</code></pre>
+<p>Un modelo que corre en <strong>otro proceso</strong> también pide plaza aquí, aunque su VRAM
+no la vea este intérprete: lo que importa es el efecto de pedirla, que es
+descargar lo que hubiera antes de que el subproceso empiece a reservar memoria.
+Así es como conviven Chatterbox, Demucs y RVC sin coincidir nunca en la tarjeta.</p>
+<p><strong>Audio por trozos.</strong> Nada se decodifica entero, en ningún módulo. <code>server/audio.py</code>
+da la lectura por bloques (<code>trozos_pcm</code>), las ventanas con solape
+(<code>bloques_solapados</code>) y la escritura incremental con crossfade (<code>Escritor</code>).</p>
+<p>El solape reparte: se descarta un margen en cada extremo del bloque y el
+crossfade se hace en lo que queda en medio. Coser por el borde es coser por donde
+el modelo peor trabaja, y la costura se oye.</p>
+<pre><code>bloque k    [····|=========|····]
+bloque k+1            [····|=========|····]
+                       ^^^^ descartado      ^^^^^ aquí se cose
+</code></pre>
+<p><strong>Separación de fuentes.</strong> <code>server/separacion.py</code>, con <strong>htdemucs_ft</strong>. Vive en
+<code>server/</code> y no dentro del módulo de canto porque no es suya: generar covers,
+sacar una base para practicar o analizar sólo la voz de una mezcla empiezan
+todos por el mismo paso.</p>
+<pre><code class="language-python">from server import separacion
+
+pistas = separacion.separar(cancion, carpeta)   # voz, batería, bajo, resto
+pistas.voz, pistas.instrumental
+</code></pre>
+<p>La estadística de normalización se mide sobre la canción entera en una pasada
+aparte antes de tocar la GPU: si cada bloque usara la suya, un bloque silencioso
+se amplificaría y en las costuras se oiría el escalón.</p>
+<p><strong>Endpoints genéricos</strong></p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Ruta</th><th>Qué hace</th></tr></thead><tbody><tr><td><code>GET /api/jobs?tipo=&#x26;limite=</code></td><td>lista de trabajos</td></tr><tr><td><code>GET /api/jobs/stream</code></td><td>progreso en directo por SSE</td></tr><tr><td><code>GET /api/jobs/{id}</code></td><td>un trabajo</td></tr><tr><td><code>POST /api/jobs/{id}/cancelar</code></td><td>pide parar; sale en el siguiente punto seguro</td></tr><tr><td><code>GET /api/jobs/{id}/resultado</code></td><td>el fichero principal</td></tr><tr><td><code>GET /api/jobs/{id}/ficheros</code></td><td>todo lo que ha producido</td></tr><tr><td><code>GET /api/jobs/{id}/ficheros/{nombre}</code></td><td>uno de ellos</td></tr><tr><td><code>DELETE /api/jobs/{id}</code></td><td>borra el trabajo y su salida (409 si está en la GPU)</td></tr><tr><td><code>GET /api/health</code></td><td>GPU, VRAM libre, modelo cargado y longitud de la cola</td></tr></tbody></table></div>
+<p>Un trabajo de canto deja la mezcla, la voz convertida y las cinco pistas, así que
+<code>resultado</code> —pensado para un único fichero— se quedó corto y ahora hay además un
+listado genérico de lo que haya en la carpeta de salida.</p>
+<h2 id="módulo-de-voz">Módulo de voz</h2>
+<p><strong>Motor: Chatterbox Multilingual v3</strong> (Resemble AI), MIT en código y pesos.
+Se descartaron por licencia no comercial: <strong>F5-TTS</strong> (checkpoints CC-BY-NC-4.0,
+heredado del dataset Emilia), <strong>Fish Speech</strong> (Fish Audio Research License, sólo
+investigación) y <strong>XTTS-v2</strong> (Coqui Public Model License).</p>
+<p>Todo pasa por <code>MotorVoz.sintetizar(texto, ruta_referencia, parametros) -> ruta</code>.
+Cambiar de motor es escribir otra subclase en <code>engine.py</code>.</p>
+<ul>
+<li><strong>T3 en fp16, S3Gen en fp32.</strong> El vocoder de S3Gen fabrica sus ondas seno en
+fp32 y falla con <code>expected mat1 and mat2 to have the same dtype</code> si se pasa a
+media precisión. Con este reparto ocupa ~2,4 GB de VRAM.</li>
+<li>Al pasar la expresividad a <code>generate()</code> hay que darle el valor <strong>ya redondeado
+a fp16</strong>. Si no, Chatterbox lo compara con el guardado, no coinciden (fp16 no
+representa 0,35 ni 0,65 ni 0,70), reconstruye <code>emotion_adv</code> en fp32 y T3 muere
+con el mismo error de dtype.</li>
+<li>Chatterbox marca cada audio generado con una <strong>marca de agua PerTh</strong> inaudible.</li>
+<li>La <strong>velocidad</strong> se aplica estirando el tiempo después de sintetizar: el modelo
+no tiene control de velocidad propio.</li>
+<li>Los textos largos se parten por frases (máximo ~280 caracteres por fragmento)
+y se concatenan con pausas según la puntuación.</li>
+</ul>
+<p><strong>Perfiles.</strong> Se suben wav, mp3, m4a, flac u ogg. El tipo se valida por los
+bytes del fichero, no por la extensión. De cada audio se miden duración,
+frecuencia, saturación, ruido de fondo, relación voz/ruido, silencios y
+reverberación, y se emite un veredicto <strong>utilizable / mejorable / inservible</strong>
+con el motivo concreto. Luego se normaliza a mono a 24 kHz y se recortan los
+silencios de los extremos.</p>
+<p>De la referencia sólo se guardan los primeros 60 s (<code>MUSICA_SEGUNDOS_REFERENCIA</code>)
+porque el modelo escucha 10, y el análisis mira como mucho los primeros 10 min
+(<code>MUSICA_SEGUNDOS_ANALISIS</code>) y lo dice cuando recorta.</p>
+<blockquote>
+<p>La reverberación es una estimación sin respuesta al impulso: distingue con
+fiabilidad una sala seca de una viva, pero la cifra en segundos no vale como
+RT60. Por eso la interfaz muestra la etiqueta y no el número.</p>
+</blockquote>
+<h2 id="módulo-de-canto">Módulo de canto</h2>
+<p><strong>Motor: RVC vía <a href="https://github.com/IAHispano/Applio" target="_blank" rel="noopener">Applio</a> 3.6.4</strong>, MIT.</p>
+<p>Se miró qué había vivo antes de elegir:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Candidato</th><th>Estado</th></tr></thead><tbody><tr><td><strong>Applio</strong> (IAHispano)</td><td>MIT, movimiento la semana pasada, <strong>sin fairseq</strong>, Python 3.12, CLI documentada con entrenamiento e inferencia. <strong>Elegido.</strong></td></tr><tr><td>RVC-Project/…-WebUI</td><td>El original, MIT, 36.000 estrellas, pero arrastra <code>fairseq</code> y 557 incidencias abiertas</td></tr><tr><td><code>rvc-python</code>, paquete <code>rvc</code></td><td>Sólo inferencia: no entrenan</td></tr><tr><td>Los muchos <code>Applio-RVC-Fork</code></td><td>Copias abandonadas de 2023 que fijan <code>torch==2.0.0</code></td></tr></tbody></table></div>
+<p><code>fairseq</code> es la razón por la que media docena de forks se quedaron clavados en
+Python 3.10 y torch viejo. Applio lo quitó, y eso es lo que lo hace instalable
+hoy.</p>
+<p><strong>Vive en su propio entorno.</strong> Applio fija <code>torch==2.11.0</code> y <code>numpy==2.4.6</code>;
+aquí mandan <code>torch==2.6.0+cu124</code> y <code>numpy==1.26.4</code> porque es lo que quedó al
+instalar Chatterbox, y numpy 1 y 2 no conviven en un intérprete. Así que Applio
+está en <code>servicios/applio/</code> con su propio venv y se le habla desde fuera. El
+entorno principal no se ha tocado.</p>
+<pre><code>principal   torch 2.6.0+cu124  numpy 1.26.4   Chatterbox · Demucs
+applio      torch 2.11.0+cu130 numpy 2.4.6    RVC
+</code></pre>
+<p>Las dos compilaciones de CUDA funcionan con el driver instalado (580.126.09,
+que soporta CUDA 13). Se comprobó <code>torch.cuda.is_available()</code> en los dos.</p>
+<p><strong>Cómo se hablan.</strong> Para entrenar, por CLI: cada etapa es un proceso que empieza
+y acaba. Para convertir, por un proceso vivo con protocolo de líneas JSON
+(<code>servicios/rvc_worker.py</code>), porque una canción se convierte por bloques y
+cargar el modelo en cada bloque multiplicaría el tiempo — medido, 7,9 s la
+primera conversión y 2,1 s las siguientes.</p>
+<blockquote>
+<p><code>core.py</code> de Applio atrapa los fallos de sus propios subprocesos, imprime una
+frase y <strong>sale con código 0</strong>. El código de salida no sirve para saber si una
+etapa ha hecho algo, así que después de cada una se comprueba que ha dejado
+los ficheros que tenía que dejar. Sin eso, un dataset que Applio no sabe leer
+—ignora cualquier extensión que no sea wav, mp3, flac u ogg— recorre las
+cuatro etapas en 40 segundos y falla al final sin decir por qué.</p>
+</blockquote>
+<h3 id="los-dos-flujos">Los dos flujos</h3>
+<p><strong>Canción completa.</strong> Se separa con htdemucs_ft, el stem vocal pasa por el
+modelo y se vuelve a mezclar con el instrumental, con control de balance.
+Devuelve la canción, la voz convertida y las cinco pistas por separado.</p>
+<p><strong>Voz seca.</strong> Una grabación tuya cantando entra directa al modelo, sin
+separación previa.</p>
+<p>Todo vuelve siempre a 44.100 Hz: la separación trabaja ahí y RVC devuelve a
+40.000, y arrastrar dos rejillas de tiempo distintas desalinea la voz del
+instrumental. Cada bloque convertido se remuestrea y se ajusta al número exacto
+de muestras que entró — el convertidor devuelve unos 20 ms de menos por bloque,
+y veinte bloques son casi medio segundo de desfase acumulado.</p>
+<h3 id="entrenamiento">Entrenamiento</h3>
+<p>Reutiliza los perfiles del módulo de voz. Es un trabajo en cola con progreso
+real por época, punto de guardado periódico y cancelación.</p>
+<blockquote>
+<p><strong>El módulo de voz tuvo que cambiar para esto.</strong> Guardaba sólo los primeros
+60 s de cada muestra, en mono a 24 kHz, y borraba el original: es cuanto
+necesita Chatterbox. Para entrenar una voz que cante hacen falta minutos y la
+banda alta que ese remuestreo se lleva por delante. Ahora el original se
+conserva (<code>muestras.material</code>) y es lo que se usa como material de partida.</p>
+</blockquote>
+<p><strong>¿Canta o sólo habla?</strong> (<code>tono.py</code>) Un modelo sólo sabe sonar dentro del
+terreno que pisó el material. Nueve minutos hablando no le enseñan una nota
+aguda sostenida, y al pedírsela improvisa. Se mide con dos cosas a la vez:</p>
+<ul>
+<li><strong>rango</strong> de la curva de tono, recortando el 5 % de cada punta;</li>
+<li><strong>notas sostenidas</strong>: proporción de tiempo con el tono quieto.</li>
+</ul>
+<p>Ninguna decide sola —una lectura teatral tiene rango, una frase acabada en vocal
+larga tiene algo de sostenido—. La tolerancia de «quieto» es de semitono y
+medio: un vibrato normal se mueve ±0,5 st y con menos margen ninguna nota
+cantada de verdad contaría.</p>
+<p>Y se mira el material <strong>entero</strong>, no los primeros minutos: quien graba para
+clonar su voz suele leer primero y cantar al final. Medido con la grabación de
+nueve minutos, mirando sólo los tres primeros el veredicto salía «habla»;
+entera, «canta» (17 semitonos, do2–fa3, 41 % sostenido).</p>
+<p>Si no hay canto, la interfaz lo dice y avisa de que las notas agudas saldrán
+pobres. No lo impide.</p>
+<h3 id="parámetros">Parámetros</h3>
+<p>Con los valores por defecto sale algo razonable sin tocar nada.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Parámetro</th><th>Por defecto</th><th>Qué hace</th></tr></thead><tbody><tr><td>Transposición</td><td>0</td><td>Sube o baja la melodía en semitonos. Doce es una octava.</td></tr><tr><td>Extracción de tono</td><td><code>rmvpe</code></td><td>Cada algoritmo con su explicación de una línea en la interfaz, no sólo la sigla</td></tr><tr><td>Fuerza de la conversión</td><td>0,70</td><td>Cuánto se parece a la voz entrenada; más alto arrastra más sus manías</td></tr><tr><td>Protección de consonantes</td><td>0,33</td><td>Deja pasar sin tocar consonantes y respiraciones</td></tr><tr><td>Balance voz / instrumental</td><td>0,50</td><td>±12 dB en decibelios, no en proporción lineal</td></tr></tbody></table></div>
+<h3 id="la-cadena-de-limpieza-pendiente">La cadena de limpieza, pendiente</h3>
+<p>El interruptor existe y viene <strong>apagado</strong>, como debe. Pero conviene saber qué
+hay detrás: la cadena de de-reverb y <code>resemble-enhance</code> que se daba por hecha
+<strong>no estaba construida</strong>. Lo que hay en <code>modules/voz/analysis.py</code> mide la
+reverberación y emite un veredicto, pero no toca el audio.</p>
+<p>Y montarla hoy tal cual no sale gratis: <code>resemble-enhance</code> sigue en la versión
+0.0.1 de diciembre de 2023 y fija <code>torch==2.1.1</code> y <code>numpy==1.26.2</code>. Instalarlo
+en el entorno principal bajaría torch de 2.6 a 2.1 y rompería el módulo de voz —
+exactamente el problema del que avisaba el encargo, sólo que en esta dependencia
+y no en el fork de RVC.</p>
+<p>De momento el interruptor hace una <strong>reducción de ruido espectral</strong>, que es lo
+que se puede hacer sin romper nada. No es de-reverb: si la sala suena viva, esto
+no la seca. El de-reverb y el realzado neuronal necesitan su propio entorno
+aislado, como el de Applio.</p>
+<h2 id="límites-de-subida">Límites de subida</h2>
+<p>Se declaran <strong>por tipo de entidad</strong>, porque un stem de una canción no pesa lo
+que una muestra de voz:</p>
+<pre><code class="language-python">config.registrar_subida("voz.muestra",   mb=500,  ficheros=8, rutas=(...))
+config.registrar_subida("cancion.pista", mb=1500, ficheros=4, rutas=(...))
+</code></pre>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Entidad</th><th>Por fichero</th><th>Por envío</th><th>Por qué</th></tr></thead><tbody><tr><td><code>voz.muestra</code></td><td>500 MB</td><td>8</td><td>Nueve minutos de wav sin pérdidas son unos 83 MB</td></tr><tr><td><code>cancion.pista</code></td><td>1500 MB</td><td>4</td><td>Una canción en wav son ~50 MB por minuto, y un stem pesa lo mismo que la canción entera</td></tr></tbody></table></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Variable</th><th>Qué ajusta</th></tr></thead><tbody><tr><td><code>MUSICA_MAX_SUBIDA_VOZ_MUESTRA_MB</code></td><td>tamaño por fichero de esa entidad</td></tr><tr><td><code>MUSICA_MAX_FICHEROS_VOZ_MUESTRA</code></td><td>ficheros por envío de esa entidad</td></tr><tr><td><code>MUSICA_MAX_SUBIDA_CANCION_PISTA_MB</code></td><td>ídem para las canciones</td></tr><tr><td><code>MUSICA_MAX_SUBIDA_MB</code></td><td>valor por defecto de todas las entidades</td></tr><tr><td><code>MUSICA_MARGEN_DISCO_MB</code></td><td>hueco que se deja siempre libre (2 GB)</td></tr></tbody></table></div>
+<p>Y se aplica en las cuatro capas:</p>
+<ol>
+<li><strong>Cliente</strong> — <code>GET /api/limites</code> alimenta el aviso de la página; un fichero
+que se pasa se marca en rojo y ni se envía. La subida va por <code>XMLHttpRequest</code>
+para poder pintar el progreso real.</li>
+<li><strong>Guardia ASGI</strong> (<a href="https://github.com/femogo/estudio-voz-ia/blob/HEAD/server/uploads.py" target="_blank" rel="noopener">server/uploads.py</a>) — mira
+<code>Content-Length</code> y responde 413 sin leer el cuerpo, o 507 si no hay disco.</li>
+<li><strong>Aplicación</strong> (<a href="https://github.com/femogo/estudio-voz-ia/blob/HEAD/server/storage.py" target="_blank" rel="noopener">server/storage.py</a>) — comprueba el tamaño
+real de cada fichero y vigila el disco mientras escribe, por si no venía
+<code>Content-Length</code> o venía mentido.</li>
+<li><strong>Disco</strong> — se rechaza cualquier subida que dejaría el disco por debajo del
+margen.</li>
+</ol>
+<p>El rechazo lleva siempre el tamaño real y el máximo:
+<code>«enorme.wav» ocupa 535,6 MB y el máximo por fichero es 500,0 MB.</code></p>
+<p>Nada se carga entero en memoria: Starlette vuelca cada parte a disco a partir de
+1 MB, <code>TMPDIR</code> apunta a <code>data/temp</code> para que ese hueco lo mida la comprobación
+de espacio, y de ahí se copia a trozos de 4 MB.</p>
+<p><strong>Otras capas, comprobadas:</strong> uvicorn no limita el cuerpo de la petición (un
+envío de 536 MB llega hasta la aplicación) y el <code>max_part_size</code> de Starlette
+sólo afecta a los campos de formulario, no a los ficheros. No hay proxy delante;
+si algún día se pone nginx, hay que subirle <code>client_max_body_size</code>.</p>
+<h2 id="añadir-un-módulo">Añadir un módulo</h2>
+<ol>
+<li>Escribe el módulo en <code>modules/&#x3C;nombre>/</code> con su <code>router</code> y una función
+<code>registrar()</code> que enganche manejadores en <code>cola</code> y cargadores en <code>gestor</code>.</li>
+<li>Inclúyelo en <a href="https://github.com/femogo/estudio-voz-ia/blob/HEAD/server/app.py" target="_blank" rel="noopener">server/app.py</a> <strong>antes</strong> de los montajes
+estáticos — el <code>mount("/")</code> es un comodín y se traga lo que venga después.</li>
+<li>Añade su entrada a <code>MODULES</code>; con <code>href</code> la tarjeta de la pantalla inicial se
+convierte en enlace, y con <code>tipos</code> late mientras la GPU trabaja para él.</li>
+</ol>
+<h2 id="verificación">Verificación</h2>
+<pre><code class="language-bash">.venv/bin/python pruebas/ver_canto.py --capturas   # navegador, escritorio y móvil
+.venv/bin/python pruebas/ver_voz.py                # que el módulo 01 siga como estaba
+.venv/bin/python pruebas/ver_memoria.py            # nunca dos modelos en la tarjeta
+.venv/bin/python pruebas/ver_audio.py --voz &#x3C;id> --cancion &#x3C;wav> --seca &#x3C;wav>
+</code></pre>
+<p>Medido con el servidor parado, una canción real de <strong>cinco minutos</strong> (44,1 kHz
+estéreo) y la voz entrenada con «Mi voz»:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td><strong>Pico de VRAM</strong></td><td><strong>4884 MB</strong> de 7797</td></tr><tr><td>Tiempo total</td><td>76 s (13 bloques de separación + 9 de conversión + mezcla)</td></tr><tr><td>Duración de salida</td><td>300,000 s, desvío <strong>0 ms</strong></td></tr><tr><td>Voz convertida vs. su stem</td><td>+20 ms (dos tramas del medidor)</td></tr><tr><td>Mezcla final vs. original</td><td>0 ms</td></tr><tr><td>Flujo secundario (25 s)</td><td>3226 MB de pico, 0 ms de desvío</td></tr></tbody></table></div>
+<p>El entrenamiento de 100 épocas con 9,2 minutos de material tardó 36 minutos y
+llegó a 2913 MB.</p>
+<p><strong>Barridos.</strong> No se prueban sólo los valores por defecto: transposición en
+±24, ±12, ±7, ±3 y 0; fuerza en 0, 0,25, 0,5, 0,7, 0,9 y 1; protección en 0,
+0,15, 0,33 y 0,5; los cuatro algoritmos de tono; y el balance en 0, 0,25, 0,5,
+0,75 y 1. Los 28 salen con audio, sin saturar y con la duración exacta.</p>
+<p><strong>Que el gestor descarga de verdad</strong>, con el vigilante de inactividad apagado
+para que no pueda ser él quien libere y dé un falso aprobado:</p>
+<pre><code>Chatterbox              2383 MB
+→ separador              913 MB   (Chatterbox fuera, no 2383 + lo suyo)
+→ plaza para RVC         217 MB   (separador fuera)
+→ Chatterbox otra vez   2451 MB
+→ descargar              217 MB   (partida: 201 MB)
+</code></pre>
+<p><strong>Cancelación.</strong> Una conversión cancelada a mitad de la separación pasa a
+<code>cancelado</code> en 6 s, sin error y sin dejar ningún fichero a medias. Un
+entrenamiento cancelado en la época 2 de 60 hace lo mismo, borra la voz a
+medias de la lista y devuelve la VRAM a 270 MB.</p>
+<h2 id="notas">Notas</h2>
+<ul>
+<li>Las fuentes están servidas en local: la interfaz funciona sin internet.</li>
+<li>Un reinicio corta el trabajo en curso; se recupera marcado como fallido.</li>
+<li><code>--timeout-graceful-shutdown</code> es necesario: sin él, un navegador con la página
+abierta mantiene su conexión SSE y deja el proceso vivo ocupando la VRAM.</li>
+<li>Documentación de la API en <code>/api/docs</code>.</li>
+</ul>
+<h2 id="licencia">Licencia</h2>
+<p><a href="https://github.com/femogo/estudio-voz-ia/blob/HEAD/LICENSE" target="_blank" rel="noopener">MIT</a>. Chatterbox (MIT), Applio (MIT) y Demucs mantienen la suya.</p>

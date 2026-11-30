@@ -1,0 +1,56 @@
+<h1 id="ahorro-tokens">ahorro-tokens</h1>
+<p>Plugin de <a href="https://code.claude.com" target="_blank" rel="noopener">Claude Code</a> que audita cuánto contexto
+consume un proyecto y te dice qué recortar.</p>
+<p>Expone un único comando, <code>/auditoria-tokens</code>, que analiza el proyecto desde
+el que lo invocas y devuelve un informe corto con:</p>
+<ol>
+<li>El coste estimado en tokens de su <code>CLAUDE.md</code>.</li>
+<li>Los servidores MCP configurados.</li>
+<li>Hasta tres acciones concretas para reducir ese consumo.</li>
+</ol>
+<p>El plugin <strong>no añade consumo permanente de contexto</strong>: es un comando que
+invocas explícitamente, no una skill autocargada. Su contenido solo entra en
+el contexto cuando lo llamas.</p>
+<h2 id="instalación">Instalación</h2>
+<pre><code>claude plugin marketplace add femogo/ahorro-tokens-marketplace
+claude plugin install ahorro-tokens@ahorro-tokens-marketplace
+</code></pre>
+<p>Y desde cualquier proyecto:</p>
+<pre><code>/ahorro-tokens:auditoria-tokens
+</code></pre>
+<h3 id="si-el-add-falla-con-un-error-de-ssh">Si el <code>add</code> falla con un error de SSH</h3>
+<p>En algunas máquinas el atajo <code>owner/repo</code> intenta clonar por SSH, y falla con
+<code>Host key verification failed</code> si GitHub no está en tu <code>known_hosts</code>. Si te
+pasa, fuerza HTTPS:</p>
+<pre><code>CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1 claude plugin marketplace add femogo/ahorro-tokens-marketplace
+</code></pre>
+<h2 id="ejemplo-de-salida">Ejemplo de salida</h2>
+<pre><code>## 1. Coste en tokens de CLAUDE.md
+
+~395 tokens estimados (1581 caracteres, 35 líneas). Estimación aproximada
+(caracteres/4), no un conteo exacto de tokens.
+
+## 2. Servidores MCP configurados
+
+- ejemplo-servidor (https://ejemplo.com/mcp) — ✔ Connected
+
+## 3. Las 3 acciones que más ahorrarían tokens
+
+1. Hay 1 servidor MCP configurado. Revisa si es necesario: cada servidor MCP
+   conectado añade el esquema de sus herramientas al contexto base de cada
+   turno, se use o no ese turno.
+
+No se detectan más acciones aplicables: el coste de CLAUDE.md (~395 tokens)
+no supera el umbral de 2000 tokens.
+</code></pre>
+<h2 id="alcance">Alcance</h2>
+<p>Versión 0.1: solo <code>/auditoria-tokens</code>. Sin hooks, sin servidores MCP, sin
+skills autocargadas.</p>
+<p>La estimación de tokens es aproximada (caracteres ÷ 4), no un conteo real
+con el tokenizador. Sirve para decidir si un <code>CLAUDE.md</code> se ha ido de las
+manos, no para facturar.</p>
+<p>El plugin no fija <code>version</code> en su manifiesto a propósito: cada commit cuenta
+como una versión nueva, así que <code>claude plugin update</code> recoge los cambios
+sin tener que acordarse de subir un número a mano.</p>
+<h2 id="licencia">Licencia</h2>
+<p>MIT</p>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 821 581" width="821" role="img" aria-label="python -m src.hito4_pipeline">
+<rect width="821" height="581" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M0 34h821" stroke="#30363d"/>
+<circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
+<text x="410.5" y="22" text-anchor="middle" fill="#8b949e" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12">python -m src.hito4_pipeline</text>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,Liberation Mono,monospace" font-size="13" xml:space="preserve">
+<text x="18" y="52" fill="#7ee787" font-weight="600">$ python -m src.hito4_pipeline</text>
+<text x="18" y="71" fill="#e6edf3">💾 Cargando base vectorial existente desde chroma_db/...</text>
+<text x="18" y="109" fill="#e6edf3">=================================================================</text>
+<text x="18" y="128" fill="#e6edf3">TICKET #1: Los usuarios de la oficina de Madrid reportan error 809 al conectar la VPN corporativa.</text>
+<text x="18" y="147" fill="#e6edf3">  El servicio strongswan en el bastión aparece en estado failed.</text>
+<text x="18" y="166" fill="#e6edf3">=================================================================</text>
+<text x="18" y="185" fill="#e6edf3">⏱️ Tiempo total: 42.48 s</text>
+<text x="18" y="204" fill="#e6edf3">🏷️ Clasificación: [ALTA] autenticacion -&gt; Error 809 al conectar VPN corporativa.</text>
+<text x="18" y="242" fill="#e6edf3">📋 Resolución generada:</text>
+<text x="18" y="261" fill="#e6edf3">**Plan de Resolución Técnico**</text>
+<text x="18" y="280" fill="#e6edf3">1. **Acceso al Bastión:** Conéctese por SSH al bastión con la dirección IP `10.20.0.5` utilizando su</text>
+<text x="18" y="299" fill="#e6edf3">   llave privada de operaciones [Fuente: red_vpn.md].</text>
+<text x="18" y="318" fill="#e6edf3">2. **Verificación del Estado del Servicio:** sudo systemctl status strongswan [Fuente: red_vpn.md]</text>
+<text x="18" y="337" fill="#e6edf3">3. **Resolución (Si el estado es 'failed'):** sudo systemctl restart strongswan</text>
+<text x="18" y="356" fill="#e6edf3">4. **Verificación de Logs:** revise las últimas líneas en `/var/log/syslog` [Fuente: red_vpn.md].</text>
+<text x="18" y="394" fill="#e6edf3">=================================================================</text>
+<text x="18" y="413" fill="#e6edf3">TICKET #2: Necesito que me deis de alta una licencia nueva de Adobe Photoshop para el equipo de</text>
+<text x="18" y="432" fill="#e6edf3">  Marketing.</text>
+<text x="18" y="451" fill="#e6edf3">=================================================================</text>
+<text x="18" y="470" fill="#e6edf3">⏱️ Tiempo total: 37.60 s</text>
+<text x="18" y="489" fill="#e6edf3">🏷️ Clasificación: [MEDIA] autenticacion -&gt; Solicitud de activación/alta de licencia de software.</text>
+<text x="18" y="527" fill="#e6edf3">📋 Resolución generada:</text>
+<text x="18" y="546" fill="#e6edf3">No existe runbook aplicable en la base de conocimiento; escalar a Guardia de Infraestructura.</text>
+</g></svg>
