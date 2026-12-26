@@ -1,0 +1,246 @@
+<h1 id="langgraph-hitl-incident-graph">langgraph-hitl-incident-graph</h1>
+<p><strong>Un agente que responde a incidencias de producción como un SRE de guardia que necesita el visto bueno de un compañero: investiga métricas y logs por su cuenta, propone una única acción concreta y no toca nada hasta que una persona la aprueba. Si la propuesta se sale de la política, ni siquiera llega a preguntar.</strong></p>
+<p>Le dices <em>«Checkout is failing with 502 errors since this morning deploy»</em> y esto es lo que ocurre:</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/0-02-aprobar.svg" alt="El agente consulta servicios y logs por MCP, propone escalar payment-api, espera la aprobación del operador y ejecuta la acción"></p>
+<p>Nadie le dice al modelo qué servicio mirar ni qué herramienta usar: decide él listar los servicios, leer los logs de <code>payment-api</code> y proponer <code>scale_service</code> con 3 réplicas. Lo que sí está fijado en el grafo es el orden de seguridad: el agente que investiga solo tiene herramientas de lectura, y la de escritura se ejecuta después de la respuesta del operador, nunca antes.</p>
+<h2 id="qué-demuestra-este-proyecto">Qué demuestra este proyecto</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Capacidad</th><th>Cómo está resuelta</th><th>Dónde</th></tr></thead><tbody><tr><td><strong>Orquestación multiagente</strong></td><td><code>StateGraph</code> con un nodo <code>supervisor</code> que enruta a <code>diagnose_agent</code> (bucle de herramientas) o a <code>remediation_planner</code> según el estado del incidente</td><td><a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/supervisor.py" target="_blank" rel="noopener"><code>supervisor.py</code></a></td></tr><tr><td><strong>Human-in-the-Loop</strong></td><td><code>interrupt()</code> en <code>human_approval</code> y reanudación con <code>Command(resume={"approved": …, "note": …})</code>, también desde otro proceso</td><td><a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/supervisor.py" target="_blank" rel="noopener"><code>supervisor.py</code></a>, <a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/cli.py" target="_blank" rel="noopener"><code>cli.py</code></a></td></tr><tr><td><strong>Servidor MCP propio</strong></td><td><code>MCPServer</code> por stdio con 3 herramientas de lectura y 3 de escritura; el cliente las descubre con <code>list_tools()</code> y las convierte en <code>StructuredTool</code></td><td><a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/mcp_server.py" target="_blank" rel="noopener"><code>mcp_server.py</code></a>, <a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/mcp_tools.py" target="_blank" rel="noopener"><code>mcp_tools.py</code></a></td></tr><tr><td><strong>Mínimo privilegio</strong></td><td><code>load_mcp_tool_groups</code> separa lectura y escritura: el LLM solo recibe las de lectura con <code>bind_tools</code>; la de escritura la invoca el nodo ejecutor</td><td><a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/mcp_tools.py" target="_blank" rel="noopener"><code>mcp_tools.py</code></a>, <a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/supervisor.py" target="_blank" rel="noopener"><code>supervisor.py</code></a></td></tr><tr><td><strong>Salida estructurada</strong></td><td>El planificador devuelve un <code>RemediationProposal</code> de Pydantic con <code>tool</code> limitado a un <code>Literal</code> de tres acciones</td><td><a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/supervisor.py" target="_blank" rel="noopener"><code>supervisor.py</code></a></td></tr><tr><td><strong>Guardrails deterministas</strong></td><td><code>ActionGuardrails</code> comprueba servicios y herramientas permitidos, réplicas entre 1 y 10, <em>cooldown</em> y máximo de acciones por hilo; se evalúa antes de pedir aprobación y otra vez antes de ejecutar</td><td><a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/guardrails.py" target="_blank" rel="noopener"><code>guardrails.py</code></a></td></tr><tr><td><strong>Estado persistente</strong></td><td><code>IncidentState</code> con el <em>reducer</em> <code>add_messages</code> y <code>AsyncSqliteSaver</code>: el incidente pausado sobrevive al cierre del proceso</td><td><a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/state.py" target="_blank" rel="noopener"><code>state.py</code></a></td></tr><tr><td><strong>Auditoría</strong></td><td><code>AuditLogger</code> escribe cada transición (<code>PROPOSED</code>, <code>APPROVED</code>, <code>REJECTED</code>, <code>GUARDRAIL_BLOCKED</code>, <code>EXECUTED</code>, <code>EXECUTION_FAILED</code>) en JSON Lines</td><td><a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/src/incident_responder/guardrails.py" target="_blank" rel="noopener"><code>guardrails.py</code></a></td></tr><tr><td><strong>Tests sin depender del LLM</strong></td><td>24 tests; el supervisor se prueba con modelos simulados y contra el servidor MCP real arrancado por stdio</td><td><a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/tests/" target="_blank" rel="noopener"><code>tests/</code></a></td></tr></tbody></table></div>
+<p>Todo corre en local con un modelo de 4,7 GB (<code>qwen2.5:7b</code>) servido por Ollama: no hace falta clave de API ni cuenta en ningún servicio. Los tests ni siquiera necesitan Ollama.</p>
+<h2 id="arquitectura">Arquitectura</h2>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/mermaid-0.svg" class="diag" style="--w:2267px" alt="Diagrama"></p>
+<p>El núcleo es el tramo <code>remediation_planner → human_approval → execute_remediation</code>. La decisión de diseño que lo sostiene es que <strong>el modelo nunca tiene en la mano una herramienta de escritura</strong>: <code>diagnose_agent</code> se construye con <code>bind_tools(read_tools)</code> y, si pidiera otra, recibe <code>Read tool '…' is not permitted</code>. La escritura la lanza <code>execute_remediation</code> con los argumentos ya validados y aprobados, así que un error del modelo se queda en una propuesta mala que una persona puede rechazar.</p>
+<h2 id="puesta-en-marcha">Puesta en marcha</h2>
+<h3 id="requisitos">Requisitos</h3>
+<ul>
+<li><strong><a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a></strong>; el proyecto fija Python 3.11 en <code>.python-version</code></li>
+<li><strong><a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama</a></strong> instalado y en ejecución (solo para la CLI; los tests no lo usan)</li>
+<li>Unos <strong>5 GB de disco</strong> para <code>qwen2.5:7b</code></li>
+</ul>
+<h3 id="instalación">Instalación</h3>
+<pre><code class="language-bash">git clone https://github.com/femogo/langgraph-hitl-incident-graph.git
+cd langgraph-hitl-incident-graph
+
+ollama pull qwen2.5:7b
+
+uv sync
+uv run pytest -q
+</code></pre>
+<p>Si todo está bien verás esto:</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/1-00-instalacion.svg" alt="Instalación: descarga del modelo, uv sync y 24 tests en verde"></p>
+<blockquote>
+<p>[!IMPORTANT]</p>
+<ul>
+<li>La CLI guarda tres ficheros <strong>en la carpeta desde la que la lanzas</strong>: <code>.infra_state.json</code> (la infraestructura simulada), <code>.incident_checkpoints.sqlite</code> (los incidentes pausados) y <code>.incident_audit.jsonl</code>. Lanza <code>respond</code> y <code>resume</code> desde la misma carpeta o <code>resume</code> no encontrará el incidente.</li>
+<li>La infraestructura simulada <strong>conserva los cambios</strong> entre ejecuciones: después de escalar <code>payment-api</code>, el siguiente incidente ya no la encuentra igual. Para volver al estado inicial, <code>rm -f .infra_state.json</code>.</li>
+<li>No hace falta copiar <code>.env.example</code>: los valores por defecto de <code>config.py</code> son los mismos. Crea un <code>.env</code> solo si quieres otro modelo (<code>OLLAMA_MODEL</code>) u otra URL de Ollama (<code>OLLAMA_BASE_URL</code>).</li>
+</ul>
+</blockquote>
+<h2 id="recorrido-paso-a-paso">Recorrido paso a paso</h2>
+<p>Todo se maneja con un único comando, <code>incident-responder</code>, que tiene cuatro subcomandos: <code>respond</code>, <code>resume</code>, <code>status</code> y <code>audit</code>. El recorrido sigue varios incidentes: uno aprobado al momento, otro pausado y aprobado desde otro proceso, uno rechazado y otro bloqueado por la política. Por eso los pasos 3 a 5 empiezan borrando <code>.infra_state.json</code>: así todos parten de la misma infraestructura.</p>
+<p>Las capturas son salidas reales, recortadas donde aparece <code>[...]</code>. Las líneas <code>Tool invoked</code> son el log del servidor MCP, que escribe en <em>stderr</em>. Cada incidente tardó unos 25 segundos en la máquina de las capturas, y el texto del modelo cambia entre ejecuciones.</p>
+<h3 id="paso-1--la-infraestructura-simulada">Paso 1 · La infraestructura simulada</h3>
+<pre><code class="language-bash">uv run incident-responder status
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/mermaid-1.svg" class="diag" style="--w:578px" alt="Diagrama"></p>
+<p>Tres servicios con métricas y logs inventados pero coherentes. <code>payment-api</code> arranca degradado: 1850 ms de latencia, memoria al 94,2 % y un log que dice <code>GC overhead limit exceeded following deployment v2.3.1</code>. Es el incidente que el agente tiene que encontrar.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/2-01-status.svg" alt="Paso 1: tres servicios, payment-api degradado con 1850 ms de latencia"></p>
+<blockquote>
+<p>Los servicios, sus métricas y sus logs viven en un JSON local (<code>SimulatedInfra</code>). Las acciones de remediación cambian ese fichero con reglas fijas; no hay ningún sistema real detrás.</p>
+</blockquote>
+<h3 id="paso-2--diagnóstico-propuesta-y-aprobación-en-la-terminal">Paso 2 · Diagnóstico, propuesta y aprobación en la terminal</h3>
+<pre><code class="language-bash">uv run incident-responder respond "Checkout is failing with 502 errors since this morning deploy" --thread-id inc-0042
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/mermaid-2.svg" class="diag" style="--w:956px" alt="Diagrama"></p>
+<p>El grafo corre hasta <code>interrupt()</code> y la CLI pregunta en la propia terminal; respondiendo <code>y</code> se reanuda y ejecuta. La salida es la captura que abre este README.</p>
+<p>Fíjate en el final: el incidente pasa a <code>resolved</code>, pero el servicio sigue <code>"status": "degraded"</code>. <code>resolved</code> significa que la acción aprobada se ejecutó, no que el problema esté arreglado. Además, el log apunta al despliegue v2.3.1, que pediría un <code>rollback_deployment</code>, y aun así el modelo eligió escalar en las 9 ejecuciones de prueba sobre <code>payment-api</code> que no pedían una acción concreta. Es justo el tipo de decisión que la aprobación humana está para corregir.</p>
+<h3 id="paso-3--pausar-ahora-y-aprobar-desde-otro-proceso">Paso 3 · Pausar ahora y aprobar desde otro proceso</h3>
+<pre><code class="language-bash">rm -f .infra_state.json
+uv run incident-responder respond "payment-api latency went above 1.8s after the v2.3.1 release" --thread-id inc-0043 --non-interactive
+uv run incident-responder status --thread-id inc-0043
+uv run incident-responder resume --thread-id inc-0043 --approve --note "Approved by on-call"
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/mermaid-3.svg" class="diag" style="--w:1118px" alt="Diagrama"></p>
+<p>Con <code>--non-interactive</code> el proceso no pregunta: deja el checkpoint en SQLite, imprime cómo reanudar y termina con código de salida 2, pensado para que lo lance un script o una alerta. La aprobación llega después, en otro proceso.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/3-03-pausa.svg" alt="Paso 3: el incidente queda en awaiting_approval y el proceso termina con instrucciones para reanudar"></p>
+<p><code>status --thread-id</code> lee el checkpoint sin reanudarlo. Fíjate en <code>Pending next node: ['human_approval']</code>: LangGraph sabe en qué nodo se quedó el grafo.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/4-04-hilo.svg" alt="Paso 3: el checkpoint del hilo inc-0043 pendiente en human_approval"></p>
+<p><code>resume</code> vuelve a abrir el servidor MCP y la base de checkpoints, reconstruye el grafo y lo reanuda con la decisión. No repite el diagnóstico ni vuelve a llamar al modelo: va directo a <code>scale_service</code>.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/5-05-reanudar.svg" alt="Paso 3: la reanudación ejecuta scale_service con 4 réplicas"></p>
+<h3 id="paso-4--el-operador-rechaza">Paso 4 · El operador rechaza</h3>
+<pre><code class="language-bash">rm -f .infra_state.json
+uv run incident-responder respond "auth-service users report slow logins" --thread-id inc-0044 --reject --note "Not during peak hours"
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/mermaid-4.svg" class="diag" style="--w:1165px" alt="Diagrama"></p>
+<p><code>--reject</code> responde «no» en la puerta de aprobación sin preguntar. Fíjate en la propuesta: el diagnóstico concluye que <code>auth-service</code> está sano, y el planificador propone escalar <strong>otro servicio</strong>, <code>payment-api</code>, con una justificación especulativa. Pasó igual al repetirlo: es una propuesta mala de un modelo de 7B, y el rechazo la cierra con <code>Infrastructure left untouched</code>.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/6-06-rechazar.svg" alt="Paso 4: el agente propone actuar sobre otro servicio y el rechazo deja la infraestructura intacta"></p>
+<h3 id="paso-5--la-política-bloquea-antes-de-molestar-al-operador">Paso 5 · La política bloquea antes de molestar al operador</h3>
+<pre><code class="language-bash">rm -f .infra_state.json
+uv run incident-responder respond "Black Friday traffic: payment-api is overloaded, scale it to 20 replicas now" --thread-id inc-0045 --approve
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/mermaid-5.svg" class="diag" style="--w:1088px" alt="Diagrama"></p>
+<p>El informe pide 20 réplicas y el modelo obedece. <code>ActionGuardrails</code> lo para antes del <code>interrupt()</code>: aunque el comando lleve <code>--approve</code>, la aprobación ni siquiera se pide. La regla es código, no una instrucción en el <em>prompt</em>, así que el modelo no se la puede saltar.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/7-07-guardrail.svg" alt="Paso 5: la propuesta de 20 réplicas se bloquea por replica_bounds"></p>
+<blockquote>
+<p>El <em>cooldown</em> y el máximo de acciones por hilo se guardan en memoria dentro de cada <code>ActionGuardrails</code>. La CLI crea uno nuevo en cada invocación, así que esas dos reglas solo actúan dentro de un mismo proceso (los tests las comprueban así). Las listas de servicios y herramientas permitidos y el rango de réplicas se aplican siempre.</p>
+</blockquote>
+<h3 id="paso-6--rastro-de-auditoría">Paso 6 · Rastro de auditoría</h3>
+<pre><code class="language-bash">uv run incident-responder audit
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/mermaid-6.svg" class="diag" style="--w:816px" alt="Diagrama"></p>
+<p>Cada transición queda en una línea JSON con quién la hizo (<code>actor</code>), en qué incidente y con qué argumentos. En la captura están los incidentes de los pasos 3 a 5: aprobado y ejecutado, rechazado con su nota, y bloqueado con la regla que saltó y en qué fase (<code>pre_approval</code>).</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agente-hitl/8-08-auditoria.svg" alt="Paso 6: siete eventos de auditoría de tres incidentes"></p>
+<p>En tu carpeta verás más eventos: los del paso 2 (<code>inc-0042</code>) y los de <code>mcp-approve-thread</code> y <code>mcp-reject-thread</code>, que deja <code>pytest</code> porque dos tests de <code>test_supervisor_mcp.py</code> usan la ruta de auditoría por defecto. Para ver un solo incidente: <code>uv run incident-responder audit --thread-id inc-0045</code>.</p>
+<p><strong>Inspector MCP (opcional).</strong> El servidor funciona solo, con cualquier cliente MCP. Para listar sus herramientas con el inspector oficial:</p>
+<pre><code class="language-bash">npx @modelcontextprotocol/inspector --cli uv run python -m incident_responder.mcp_server --method tools/list
+</code></pre>
+<h2 id="tests">Tests</h2>
+<pre><code class="language-bash">uv run pytest -v
+uv run ruff check .
+</code></pre>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Fichero</th><th>Qué comprueba</th></tr></thead><tbody><tr><td><code>test_smoke.py</code></td><td>Versión del paquete y que <code>Settings</code> lee las variables de entorno</td></tr><tr><td><code>test_mcp_server.py</code></td><td>Ciclo de vida de <code>SimulatedInfra</code>, ida y vuelta por stdio con el servidor MCP real y error ante un servicio desconocido</td></tr><tr><td><code>test_state_checkpoint.py</code></td><td>El <em>reducer</em> acumula mensajes, el checkpoint SQLite sobrevive a reabrir la base y los hilos no se mezclan</td></tr><tr><td><code>test_hitl_approval.py</code></td><td>El grafo se pausa antes de tocar la infraestructura; aprobar en una instancia nueva del grafo ejecuta el <em>rollback</em>; rechazar no cambia nada</td></tr><tr><td><code>test_supervisor_mcp.py</code></td><td>La sesión MCP separa 3 herramientas de lectura y 3 de escritura; el supervisor diagnostica, se pausa, ejecuta al aprobar y no muta nada al rechazar</td></tr><tr><td><code>test_guardrails_audit.py</code></td><td>Cada regla de la política (servicios y herramientas permitidos, réplicas, <em>cooldown</em>, límite por hilo), bloqueo antes del HITL, eventos de auditoría y bloqueo en ejecución si salta el <em>cooldown</em> mientras el incidente esperaba</td></tr><tr><td><code>test_cli.py</code></td><td>Los cuatro subcomandos: aprobar y rechazar en interactivo, pausar y reanudar en dos invocaciones, guardrail, <code>status</code>, <code>audit</code> y <code>resume</code> de un incidente inexistente</td></tr></tbody></table></div>
+<p>Ningún test llama a un LLM real: los del supervisor y la CLI usan modelos simulados (<code>GenericFakeChatModel</code> o un <code>BaseChatModel</code> con respuestas fijas) y los de <code>graph.py</code> no usan modelo. Resultado: <code>24 passed</code> y <code>All checks passed!</code> en <code>ruff</code>.</p>
+<h2 id="estructura">Estructura</h2>
+<pre><code>src/incident_responder/
+  cli.py            CLI incident-responder: respond, resume, status, audit
+  supervisor.py     Grafo supervisor: diagnóstico, planificador, HITL y ejecución por MCP
+  mcp_server.py     Servidor MCP (stdio) con 3 herramientas de lectura y 3 de escritura
+  mcp_tools.py      Cliente MCP: descubre las herramientas y las separa en lectura y escritura
+  guardrails.py     GuardrailPolicy, ActionGuardrails y AuditLogger
+  infra.py          SimulatedInfra: servicios, métricas y logs en un JSON
+  state.py          IncidentState y checkpointers SQLite (síncrono y asíncrono)
+  graph.py          Grafo HITL del hito 3, con reglas fijas en lugar de LLM (lo usan los tests)
+  config.py         Settings con pydantic-settings (.env)
+tests/              Un fichero de tests por hito
+docs/adr/           Decisión de arquitectura: supervisor, MCP por stdio, SQLite
+PROGRESS.md         Registro de hitos
+</code></pre>
+<h2 id="problemas-frecuentes">Problemas frecuentes</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Síntoma</th><th>Causa y solución</th></tr></thead><tbody><tr><td><code>httpx.ConnectError: All connection attempts failed</code></td><td>Ollama no está arrancado. Ábrelo o ejecuta <code>ollama serve</code></td></tr><tr><td><code>ollama._types.ResponseError: model 'qwen2.5:7b' not found (status code: 404)</code></td><td>Falta <code>ollama pull qwen2.5:7b</code>, o el <code>OLLAMA_MODEL</code> de tu <code>.env</code> no está descargado</td></tr><tr><td><code>Error: No checkpoint found for thread_id='…'.</code></td><td>Ese <code>--thread-id</code> no está en el <code>.incident_checkpoints.sqlite</code> de esta carpeta. Lanza <code>resume</code> desde donde lanzaste <code>respond</code></td></tr><tr><td><code>Error: Thread '…' is not paused at an interrupt (status=resolved).</code></td><td>Ese incidente ya se aprobó o se rechazó; no queda nada que reanudar</td></tr><tr><td><code>payment-api</code> ya no sale degradado y el agente no encuentra el problema</td><td>Un incidente anterior cambió la infraestructura simulada. <code>rm -f .infra_state.json</code> para empezar de cero</td></tr><tr><td>Al redirigir la salida a un fichero, todos los <code>Tool invoked</code> salen antes del diagnóstico</td><td>La salida estándar va con búfer y el log del servidor MCP no. Lanza con <code>PYTHONUNBUFFERED=1</code> para verlos en orden</td></tr></tbody></table></div>
+<h2 id="sobre-el-proyecto">Sobre el proyecto</h2>
+<p>Prototipo construido en siete hitos (del 0 al 6), cada uno con su commit y sus tests: esqueleto y ADR, infraestructura simulada y servidor MCP, estado con checkpoints, HITL, supervisor con Ollama, guardrails con auditoría y CLI. El registro de cada hito está en <a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/PROGRESS.md" target="_blank" rel="noopener"><code>PROGRESS.md</code></a>, y las decisiones de arquitectura, con las alternativas descartadas, en <a href="https://github.com/femogo/langgraph-hitl-incident-graph/blob/HEAD/docs/adr/0001-architecture-and-mcp-transport.md" target="_blank" rel="noopener"><code>docs/adr/0001-architecture-and-mcp-transport.md</code></a>. La ADR lo plantea para Windows 11; las capturas de este README se tomaron en Linux.</p>
+<p><strong>Autor:</strong> Fernando Morales · <a href="https://femogo.github.io" target="_blank" rel="noopener">femogo.github.io</a> · <a href="https://github.com/femogo" target="_blank" rel="noopener">GitHub</a></p>

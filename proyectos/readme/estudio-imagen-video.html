@@ -1,0 +1,207 @@
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-imagen-video/0-banner.png" alt="Estudio de imagen y vídeo"></p>
+<h1 id="estudio-de-imagen-y-vídeo--una-aplicación-propia-sobre-comfyui">Estudio de imagen y vídeo — una aplicación propia sobre ComfyUI</h1>
+<p>ComfyUI es un editor de grafos: potentísimo y no apto para sentarse a crear. Esta
+es una aplicación web que lo usa <strong>como motor</strong> y esconde el grafo detrás de una
+interfaz donde se escribe lo que se quiere ver y se pulsa un botón.</p>
+<p>Cuatro pestañas: <strong>crear</strong> imágenes, <strong>editar</strong> las que ya existen, generar
+<strong>audiovisual</strong> y hacer <strong>vídeo</strong>. Todo en local, en un contenedor LXC de Proxmox
+con una <strong>RTX 4060 de 8 GB</strong>.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-imagen-video/1-demo-comfy-web.gif" alt="La aplicación en marcha"></p>
+<blockquote>
+<h3 id="este-código-lo-escribió-una-ia">Este código lo escribió una IA</h3>
+<p>No escribí ni una línea de este repositorio. Lo escribió <strong>Claude</strong>,
+dirigido por mí a lo largo de varias sesiones. Yo puse el objetivo, las
+restricciones que no se negocian y el criterio de cuándo algo estaba mal; la
+IA puso el código.</p>
+<p>La crónica de la construcción, <strong>narrada por la propia IA</strong> —con los errores
+que cometió y lo que hubo que tirar—, está en
+<a href="https://github.com/femogo/estudio-imagen-video-ia/blob/HEAD/docs/COMO-SE-CONSTRUYO.md" target="_blank" rel="noopener">docs/COMO-SE-CONSTRUYO.md</a>.</p>
+<p>Uno de los seis proyectos de
+<a href="https://github.com/femogo/laboratorio-ia-local" target="_blank" rel="noopener">laboratorio-ia-local</a>.</p>
+</blockquote>
+<hr>
+<h2 id="sin-dependencias-ninguna">Sin dependencias. Ninguna.</h2>
+<p>La restricción más llamativa del proyecto, y sostenida hasta el final:</p>
+<ul>
+<li><strong>Backend:</strong> Python 3 con <strong>sólo la librería estándar</strong>
+(<code>http.server.ThreadingHTTPServer</code>). Sin Flask, sin FastAPI.</li>
+<li><strong>Frontend:</strong> HTML, CSS y JavaScript <strong>vanilla con módulos ES nativos</strong>. Sin
+framework, sin bundler, sin paso de compilación. Los <code>.js</code> se sirven tal cual.</li>
+<li><strong>Gestor de paquetes:</strong> ninguno. No hay <code>package.json</code> ni <code>requirements.txt</code>.</li>
+<li><strong>Base de datos:</strong> SQLite, de la biblioteca estándar.</li>
+</ul>
+<p>Un fichero que no se puede abrir y leer no entra. Las capas están separadas de
+verdad: <code>catalog.js</code> (datos) → <code>promptEngine.js</code> (traducción) → <code>workflow.js</code>
+(grafo de ComfyUI) → <code>comfyClient.js</code> (transporte) → vistas.</p>
+<hr>
+<h2 id="pantallas">Pantallas</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-imagen-video/2-01-crear-imagen.png" alt="Crear"></td><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-imagen-video/3-02-plantillas.png" alt="Plantillas"></td></tr><tr><td><strong>Creación</strong> — se escribe qué se quiere ver; el estilo, la composición y el tamaño son catálogos, no prompts que haya que memorizar.</td><td><strong>Plantillas</strong> — 27 recetas con su imagen de muestra, generadas por lotes. Un clic y sus parámetros pasan al panel.</td></tr><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-imagen-video/4-03-editar-imagen.png" alt="Edición"></td><td><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-imagen-video/5-05-video.png" alt="Vídeo"></td></tr><tr><td><strong>Edición</strong> — reimaginar, retocar una zona, ampliar el encuadre y más detalle.</td><td><strong>Vídeo</strong> — texto a vídeo, y animar una imagen con Wan 2.2.</td></tr></tbody></table></div>
+<hr>
+<h2 id="lo-que-hace">Lo que hace</h2>
+<h3 id="creación">Creación</h3>
+<p>El usuario escribe en castellano. <code>promptEngine.js</code> combina ese texto con el
+catálogo —estilo, composición, calidad, motor, sampler— y produce el prompt
+positivo y el negativo. El catálogo es la fuente única de verdad: los estilos no
+son cadenas sueltas repartidas por el código.</p>
+<p>Ocho estilos (realismo, cinemático, cómic, anime, fantasía, ilustración, logo,
+producto, paisajismo) y tamaños con nombre —retrato 4:5, panorámico 16:9, banner
+web 3:1— en vez de pedir píxeles.</p>
+<h3 id="edición--cuatro-operaciones-cero-vram-extra">Edición — cuatro operaciones, cero VRAM extra</h3>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Operación</th><th>Cómo</th></tr></thead><tbody><tr><td><strong>Reimaginar</strong></td><td>img2img: <code>LoadImage → VAEEncode → KSampler → VAEDecode</code></td></tr><tr><td><strong>Retocar una zona</strong></td><td>Inpainting con un lienzo superpuesto: se pinta la máscara con el ratón, <code>LoadImageMask</code> toma el canal rojo y va a <code>VAEEncodeForInpaint</code></td></tr><tr><td><strong>Ampliar el encuadre</strong></td><td>Outpainting: se eligen los lados y los píxeles; <code>ImagePadForOutpaint</code> genera imagen ampliada y máscara, y sigue el camino del inpainting</td></tr><tr><td><strong>Más detalle</strong></td><td>Reescalado, encadenable sobre el resultado de las anteriores</td></tr></tbody></table></div>
+<p><strong>Ninguna carga un modelo nuevo.</strong> Todas funcionan con el checkpoint que ya esté
+residente, el mismo de Creación: coste de VRAM cero y sin intercambios. Por eso
+se descartaron ControlNet y un checkpoint de inpainting dedicado (~7 GB): con
+<code>VAEEncodeForInpaint</code> la calidad es suficiente y caben en la tarjeta.</p>
+<h3 id="vídeo--un-benchmark-no-una-corazonada">Vídeo — un benchmark, no una corazonada</h3>
+<p>Para «animar una imagen» se compararon <strong>cuatro modelos generando el mismo clip
+desde la misma foto</strong>, midiendo movimiento real —diferencia media entre
+fotogramas consecutivos— y degradación del sujeto:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Modelo</th><th>Descarga</th><th>Tiempo</th><th>Movimiento</th><th>¿Conserva al sujeto?</th><th>¿Admite prompt?</th></tr></thead><tbody><tr><td><strong>Wan 2.2 TI2V-5B</strong> ✅</td><td>17,6 GB</td><td>254 s → 3,4 s a 24 fps</td><td>13,3</td><td><strong>Sí, íntegro</strong></td><td><strong>Sí</strong></td></tr><tr><td>SVD (<code>svd_xt_1_1</code>)</td><td>4,5 GB</td><td>200 s → 3,1 s a 8 fps</td><td>22,6</td><td>Sí, íntegro</td><td>No</td></tr><tr><td>AnimateLCM-SVD</td><td>4,2 GB</td><td>52 s</td><td>Alto, pero es ruido</td><td>No: figura grotesca</td><td>No</td></tr><tr><td>PIA (<code>pia.ckpt</code>)</td><td>1,7 GB</td><td>90 s</td><td>6,9</td><td>No: se lava y pierde color</td><td>Sí</td></tr></tbody></table></div>
+<p>Se eligió <strong>Wan</strong> sobre SVD pese a moverse menos: da <strong>24 fps reales</strong> —SVD sólo
+produce 25 fotogramas a 8 fps, entrecortados— y <strong>admite prompt de texto</strong>, con
+lo que el campo que ya existía en la pestaña sigue teniendo sentido.</p>
+<p>El primer intento —repetir el latente codificado y bajar el <code>denoise</code>— era una
+aproximación y se notaba. Se sustituyó.</p>
+<hr>
+<h2 id="arquitectura">Arquitectura</h2>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-imagen-video/mermaid-0.svg" class="diag" style="--w:838px" alt="Diagrama"></p>
+<hr>
+<h2 id="la-restricción-de-8-gb">La restricción de 8 GB</h2>
+<p>El checkpoint por defecto (<code>juggernautXL.safetensors</code>) ocupa 7,1 GB en disco y
+prácticamente toda la tarjeta al cargarse. No es un detalle de despliegue:
+condiciona el diseño de todo el código.</p>
+<ol>
+<li><strong>Una sola generación a la vez.</strong> Nunca dos trabajos en paralelo. En el
+frontend lo garantiza la bandera <code>isGenerating</code>; en el servidor, la cola de
+ComfyUI.</li>
+<li><strong>Cola serializada.</strong> Si algo puede encolarse, se encola y se espera. Nunca se
+abre un segundo hilo de ejecución hacia la GPU.</li>
+<li><strong>Edición sin coste.</strong> Las cuatro operaciones reutilizan el checkpoint
+residente. Fue el criterio para elegir cómo implementarlas.</li>
+</ol>
+<hr>
+<h2 id="arrancar">Arrancar</h2>
+<p>Requiere <a href="https://github.com/comfyanonymous/ComfyUI" target="_blank" rel="noopener">ComfyUI</a> corriendo en el
+8188 y, opcionalmente, <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a> para el generador de
+plantillas.</p>
+<pre><code class="language-bash">python3 comfy_web/server.py     # interfaz en http://localhost:8189
+</code></pre>
+<p>El recorrido completo está en <a href="https://github.com/femogo/estudio-imagen-video-ia/blob/HEAD/docs/TUTORIAL.md" target="_blank" rel="noopener">docs/TUTORIAL.md</a>.</p>
+<hr>
+<h2 id="estructura">Estructura</h2>
+<pre><code>comfy_web/
+  server.py                  estáticos + proxy a ComfyUI + API de plantillas
+  media_store.py             mediateca en SQLite
+  templates_gen.py           generador de plantillas por lotes (proceso aparte)
+  static/
+    index.html               única página; cuatro pestañas de tres zonas
+    style.css                todo el sistema de diseño
+    js/                      catalog · promptEngine · workflow · comfyClient · vistas
+    templates/               27 recetas con imagen completa y miniatura
+</code></pre>
+<hr>
+<h2 id="estado">Estado</h2>
+<p>En uso. Las cuatro pestañas funcionan; hay 27 plantillas generadas y una
+mediateca compartida con el resto de proyectos del contenedor.</p>
+<p>Pendiente: llevar Wan 2.2 también a «texto a vídeo» —hoy ese modo sigue con
+AnimateDiff sobre SD 1.5—. El modelo ya está descargado y es TI2V, así que
+bastaría con no pasarle la imagen de inicio.</p>
+<p><code>CLAUDE.md</code> y <code>ESTADO.md</code> documentan el proyecto en detalle, incluido el sistema
+de diseño con sus valores exactos, y se conservan en el repositorio.</p>
+<h2 id="licencia">Licencia</h2>
+<p><a href="https://github.com/femogo/estudio-imagen-video-ia/blob/HEAD/LICENSE" target="_blank" rel="noopener">MIT</a>. ComfyUI y los modelos que se usan mantienen la suya.</p>

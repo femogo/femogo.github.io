@@ -1,0 +1,297 @@
+<h1 id="studio_stadio">studio_stadio</h1>
+<p><strong>Un estudio en el navegador para dibujar, ejecutar y depurar agentes de LangGraph: montas el grafo con cajas y flechas, lo lanzas, ves cada paso en directo y puedes volver a cualquier punto de la ejecución, cambiar un valor y seguir por otra rama. Todo en local con Ollama, sin LangSmith ni cuentas en la nube.</strong></p>
+<p>Le pides al flujo «Escritor con autocrítica» un párrafo sobre <em>«Hernán Cortés y la caída de Tenochtitlan»</em> y esto es lo que queda en pantalla al terminar:</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/0-02-escritor.png" alt="Estudio con el flujo Escritor con autocrítica: cinco nodos, la arista reescribir, el escritor y el crítico ejecutados tres veces y la historia de checkpoints con la nota final 8 en la iteración 3"></p>
+<p>Un LLM escribe, otro lo puntúa en JSON y una arista condicional devuelve el texto al escritor mientras la nota no llegue a 8: aquí hicieron falta tres vueltas (<code>×3</code> en los nodos). El grafo no está escrito en Python: es un JSON que el estudio compila a un <code>StateGraph</code> de LangGraph en cada ejecución, y cada uno de los 13 checkpoints del panel Historia se puede abrir, editar y relanzar.</p>
+<h2 id="qué-demuestra-este-proyecto">Qué demuestra este proyecto</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Capacidad</th><th>Cómo está resuelta</th><th>Dónde</th></tr></thead><tbody><tr><td><strong>Compilar un grafo visual a LangGraph</strong></td><td><code>build()</code> convierte nodos y aristas en un <code>StateGraph</code> real: aristas condicionales (expresiones evaluadas con <em>builtins</em> restringidos), joins, ciclos, <code>Send</code>/<code>Command</code>, <code>RetryPolicy</code>, <code>TimeoutPolicy</code> y <code>CachePolicy</code></td><td><a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/compiler.py" target="_blank" rel="noopener"><code>compiler.py</code></a></td></tr><tr><td><strong>Ejecución en directo</strong></td><td><code>astream</code> con los modos <code>updates</code>, <code>custom</code>, <code>checkpoints</code> y <code>messages</code> (subgrafos incluidos) → eventos normalizados que llegan al navegador por SSE y se guardan en SQLite</td><td><a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/engine.py" target="_blank" rel="noopener"><code>engine.py</code></a>, <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/server.py" target="_blank" rel="noopener"><code>server.py</code></a></td></tr><tr><td><strong>Depuración con checkpoints</strong></td><td><code>AsyncSqliteSaver</code>: historia de cada hilo, reproducir desde un checkpoint, editar el estado y bifurcar con <code>aupdate_state</code>, pausa al final de un <em>superstep</em> y <em>breakpoints</em></td><td><a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/server.py" target="_blank" rel="noopener"><code>server.py</code></a>, <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/static/views/estudio.js" target="_blank" rel="noopener"><code>static/views/estudio.js</code></a></td></tr><tr><td><strong>Human-in-the-loop</strong></td><td><code>interrupt()</code> con <code>response_schema</code> en el nodo de revisión y en la herramienta <code>pedir_confirmacion</code>; la GUI pinta el formulario y reanuda con <code>Command(resume=…)</code></td><td><a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/modules/revision_humana.py" target="_blank" rel="noopener"><code>revision_humana.py</code></a>, <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/modules/tools/confirmar.py" target="_blank" rel="noopener"><code>tools/confirmar.py</code></a></td></tr><tr><td><strong>Agente con herramientas y memoria</strong></td><td>Subgrafo LLM ⇄ <code>ToolNode</code> con <code>tools_condition</code> sobre <code>ChatOllama.bind_tools</code>; herramientas propias, de servidores MCP (<code>langchain-mcp-adapters</code>) u otros flujos; memoria a largo plazo en <code>AsyncSqliteStore</code> con embeddings de <code>nomic-embed-text</code></td><td><a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/compiler.py" target="_blank" rel="noopener"><code>compiler.py</code></a> (<code>_build_agent</code>), <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/modules/tools/" target="_blank" rel="noopener"><code>modules/tools/</code></a>, <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/mcp_cliente.py" target="_blank" rel="noopener"><code>mcp_cliente.py</code></a></td></tr><tr><td><strong>Nodos como plugins</strong></td><td>Cada nodo es un <code>.py</code> con <code>META</code> y <code>CONFIG</code> literales que se leen por AST sin ejecutarlos; se edita en la GUI y se usa sin reiniciar. Los pesados corren en subproceso (protocolo <code>@@P</code>/<code>@@R</code> por stdout) con un semáforo de GPU</td><td><a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/modules.py" target="_blank" rel="noopener"><code>modules.py</code></a>, <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/runner.py" target="_blank" rel="noopener"><code>runner.py</code></a></td></tr><tr><td><strong>Evaluación</strong></td><td>Datasets, experimentos que ejecutan cada ejemplo en un hilo nuevo y evaluadores de dos tipos: expresión Python y juez LLM</td><td><a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/f3.py" target="_blank" rel="noopener"><code>f3.py</code></a></td></tr><tr><td><strong>Exportar a LangGraph puro</strong></td><td>ZIP con <code>graph.py</code>, <code>langgraph.json</code> y una versión con la API funcional (<code>@entrypoint</code>/<code>@task</code>) que se ejecuta sin el estudio</td><td><a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/exportar.py" target="_blank" rel="noopener"><code>exportar.py</code></a>, <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/funcional_rt.py" target="_blank" rel="noopener"><code>funcional_rt.py</code></a></td></tr><tr><td><strong>Seguridad y tests</strong></td><td>Token obligatorio en toda la API, <code>/api/media</code> limitado a <code>demo/</code> y a extensiones de medios, imports prohibidos en nodos locales; 140 tests contra un servidor real, la GUI con Playwright y <em>spikes</em> que comprueban en ejecución las APIs de LangGraph en las que se apoya el diseño</td><td><a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/tests/" target="_blank" rel="noopener"><code>tests/</code></a></td></tr></tbody></table></div>
+<p>Los flujos de texto solo necesitan Ollama con <code>qwen2.5:7b</code> (4,7 GB): no hace falta clave de API ni cuenta en ningún servicio.</p>
+<h2 id="arquitectura">Arquitectura</h2>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/mermaid-0.svg" class="diag" style="--w:1584px" alt="Diagrama"></p>
+<p>El núcleo es la pareja <code>compiler.py</code> + <code>engine.py</code>: el JSON del flujo se compila a un <code>StateGraph</code> en cada ejecución y el motor traduce el <em>stream</em> de LangGraph a eventos para la GUI. Por eso joins, ciclos, interrupts, checkpoints y bifurcaciones son los de LangGraph y no una reimplementación. La decisión de diseño con más consecuencias está en <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/DISENO.md" target="_blank" rel="noopener"><code>DISENO.md</code></a> §1: en Python 3.10 <code>interrupt()</code> falla dentro de nodos <code>async</code>, así que el servidor corre en 3.12 y los nodos que necesitan torch 2.4 (voz, retrato, lip-sync) se lanzan como subprocesos de un segundo intérprete 3.10. Como cada uno vive en su propio grupo de procesos, «Detener» los puede matar a mitad de trabajo.</p>
+<h2 id="puesta-en-marcha">Puesta en marcha</h2>
+<h3 id="requisitos">Requisitos</h3>
+<ul>
+<li><strong>Linux</strong> (<code>arrancar.sh</code> usa <code>ss</code> y <code>hostname -I</code>)</li>
+<li><strong>Python 3.12</strong></li>
+<li><strong><a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama</a></strong> en marcha, con unos <strong>5 GB de disco</strong> para <code>qwen2.5:7b</code> y <code>nomic-embed-text</code></li>
+<li>Unos <strong>330 MB</strong> para el entorno virtual</li>
+</ul>
+<h3 id="instalación">Instalación</h3>
+<pre><code class="language-bash">git clone https://github.com/femogo/studio_stadio.git
+cd studio_stadio/demo/studio
+
+ollama pull qwen2.5:7b
+ollama pull nomic-embed-text
+
+python3 -m venv .venv-studio
+.venv-studio/bin/pip install -r requirements.txt
+.venv-studio/bin/playwright install chromium-headless-shell   # solo para los tests de la GUI
+cp settings.example.json settings.json
+
+.venv-studio/bin/python -m pytest -q
+</code></pre>
+<p>Si todo está bien verás esto:</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/1-00-instalacion.svg" alt="Instalación: modelos de Ollama, entorno virtual, Chromium de Playwright y 130 tests en verde con 3 saltados"></p>
+<blockquote>
+<p>[!IMPORTANT]</p>
+<ul>
+<li>El entorno virtual tiene que llamarse <strong><code>.venv-studio</code></strong> y estar dentro de <code>demo/studio/</code>: <code>arrancar.sh</code> y los nodos que corren en subproceso lo buscan ahí.</li>
+<li>Los tests tardan unos <strong>5 minutos</strong> porque arrancan servidores de verdad en los puertos 8798 y 8799. Los 3 saltados necesitan el entorno de vídeo o sus retratos, que no están en el repositorio (ver «Sobre el proyecto»).</li>
+<li><code>arrancar.sh</code> deja el servidor en segundo plano escuchando en <code>0.0.0.0:8790</code>. Si otro programa ya ocupa ese puerto, el script dice «Ya está en marcha» y no arranca nada: cambia <code>port</code> en <code>settings.json</code>. Para no exponerlo en la red, pon <code>host</code> a <code>127.0.0.1</code>.</li>
+</ul>
+</blockquote>
+<h2 id="recorrido-paso-a-paso">Recorrido paso a paso</h2>
+<p>El estudio se usa desde el navegador, así que cada paso es un flujo de uso con su pantallazo. Los flujos son las plantillas que trae el repositorio, con <code>qwen2.5:7b</code>; las ejecuciones de las capturas se lanzaron por la API REST, que es la misma que usa la GUI. Las capturas de terminal son salidas reales recortadas donde aparece <code>[...]</code>. Los tiempos dependen de tu máquina y el texto que escribe el modelo cambia de una ejecución a otra.</p>
+<h3 id="paso-1--arrancar-el-estudio-y-crear-un-flujo">Paso 1 · Arrancar el estudio y crear un flujo</h3>
+<pre><code class="language-bash">./arrancar.sh
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/mermaid-1.svg" class="diag" style="--w:958px" alt="Diagrama"></p>
+<p>El script imprime la URL y el token, que se genera solo en el primer arranque y queda en <code>settings.json</code> (no se sube al repositorio). Abre la URL, pega el token y llegarás a Inicio: el estado de la máquina arriba, tus flujos y tus agentes debajo. «Crear flujo» ofrece seis plantillas; las tres de la captura son las de los pasos siguientes. Un <strong>agente</strong> es un flujo con nombre, contexto propio y versiones: «Asistente de Laura» es el flujo «Asistente personal» con <code>usuario = laura</code>.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/2-01-inicio.png" alt="Paso 1: Inicio con el estado de GPU, Ollama, RAM y disco, tres flujos y un agente"></p>
+<h3 id="paso-2--ejecutar-un-flujo-con-un-ciclo">Paso 2 · Ejecutar un flujo con un ciclo</h3>
+<p>En el Estudio, «▶ Iniciar» con la entrada <code>{"tema": "Hernán Cortés y la caída de Tenochtitlan"}</code>.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/mermaid-2.svg" class="diag" style="--w:1607px" alt="Diagrama"></p>
+<p>Las dos aristas que salen de <code>contador</code> son expresiones de Python guardadas en el JSON (<a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/templates/escritor_critico.json" target="_blank" rel="noopener"><code>templates/escritor_critico.json</code></a>) que el compilador convierte en <code>add_conditional_edges</code>. La salida es la captura que abre este README. Fíjate en los contadores <code>×3</code> de los nodos y en la Historia: <code>#4 contador → escritor</code> y <code>#7 contador → escritor</code> son las dos vueltas atrás.</p>
+<p>Lo habitual, sin embargo, es que no dé vueltas: en 12 ejecuciones desde el estudio el crítico puso un 8 a la primera en 9. Depende mucho del tema: con el de Lepanto del paso 8 reescribió en 3 de 5. Un crítico del mismo tamaño que el escritor es indulgente; el paso 7 vuelve sobre esto.</p>
+<h3 id="paso-3--volver-atrás-cambiar-un-valor-y-bifurcar">Paso 3 · Volver atrás, cambiar un valor y bifurcar</h3>
+<p>En la pestaña Historia, elige <code>#3 critico → contador</code>, cambia <code>"puntuacion": 7</code> por <code>9</code> en Valores y pulsa «✎ Editar y bifurcar».</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/mermaid-3.svg" class="diag" style="--w:1224px" alt="Diagrama"></p>
+<p>El servidor escribe el cambio como si lo hubiera producido el nodo que escribió ese checkpoint (<code>as_node = critico</code>), así que LangGraph vuelve a evaluar sus aristas con el valor nuevo. Fíjate en el árbol: la rama original (#5 a #11) queda sangrada y la nueva sale de <code>#4 __update__</code> y va directa a <code>salida</code>. Ningún nodo LLM se vuelve a ejecutar: el lienzo marca <code>×1</code> solo en Contador y Salida.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/3-03-bifurcar.png" alt="Paso 3: historia con la rama original y la bifurcada desde el checkpoint editado"></p>
+<h3 id="paso-4--pedir-aprobación-a-una-persona">Paso 4 · Pedir aprobación a una persona</h3>
+<p>Plantilla «Resumen de noticias (RSS)», con la entrada <code>{"url_rss": "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/tecnologia/portada", "palabras": 60}</code>.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/mermaid-4.svg" class="diag" style="--w:1536px" alt="Diagrama"></p>
+<p>El nodo <code>revision_humana</code> llama a <code>interrupt()</code> y la ejecución termina en estado «interrumpido»: el hilo queda guardado en los checkpoints y puedes contestar horas después desde la pestaña Interrupts. En la captura ya se rechazó el primer borrador, que resumía cinco noticias, con el comentario «Demasiado largo. Quédate solo con la noticia del mercado laboral y la IA, en dos frases». Fíjate en que la segunda versión obedece a medias: son dos frases, pero sobre dos noticias.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/4-04-revision.png" alt="Paso 4: flujo parado en Revisión con el formulario para aprobar, editar el texto o rechazar con un comentario"></p>
+<blockquote>
+<p>Si apruebas, el siguiente nodo es <code>Voz (Kokoro)</code>, que necesita el entorno de vídeo. Sin él la ejecución termina en error con <code>FileNotFoundError</code>; el resumen aprobado queda en el estado del hilo.</p>
+</blockquote>
+<h3 id="paso-5--un-agente-con-herramientas-y-memoria-entre-conversaciones">Paso 5 · Un agente con herramientas y memoria entre conversaciones</h3>
+<p>En el Estudio de «Asistente personal», elige el agente «Asistente de Laura» y pulsa «💬 Chat». En un hilo: <em>«Me llamo Laura y soy alérgica al marisco. Apúntatelo.»</em> En otro hilo nuevo, lo que ves en la captura.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/mermaid-5.svg" class="diag" style="--w:953px" alt="Diagrama"></p>
+<p>El nodo <code>agente_react</code> no usa <code>create_react_agent</code>: el compilador monta el subgrafo LLM ⇄ herramientas en <code>_build_agent</code>. El contexto del agente (<code>usuario = laura</code>) elige el espacio de nombres de la memoria, y la memoria vive en el Store, no en el hilo. Fíjate en la primera respuesta: es un hilo nuevo, sin historial, y el agente decide por su cuenta llamar a <code>consultar_memoria</code> antes de contestar. En la segunda usa la calculadora en vez de hacer la cuenta él.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/5-05-agente.png" alt="Paso 5: chat en un hilo nuevo; el agente consulta la memoria, recuerda la alergia al marisco y usa la calculadora para la cuenta"></p>
+<p>Con frases menos directas el modelo de 7B falla: a <em>«¿Te acuerdas de cómo me llamo?…»</em> contestó sin consultar la memoria, y a <em>«Hola, me llamo Laura. Soy alérgica al marisco…»</em> no guardó nada.</p>
+<h3 id="paso-6--escribir-un-nodo-nuevo">Paso 6 · Escribir un nodo nuevo</h3>
+<p>Módulos → «Editar» (o «+ Nuevo módulo», que parte de un esqueleto).</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/mermaid-6.svg" class="diag" style="--w:741px" alt="Diagrama"></p>
+<p>Un nodo es un fichero Python con un diccionario <code>META</code> (tipo, entradas, salidas, si usa GPU, si corre en el proceso o en un subproceso), una lista <code>CONFIG</code> que se convierte en el formulario del nodo y una función <code>run(state, cfg, ctx)</code>. <code>META</code> y <code>CONFIG</code> se leen con el árbol sintáctico, sin importar el módulo, de modo que un fichero roto no tumba el servidor: queda marcado con el error y su línea. Cada vez que guardas, la versión anterior se copia en <code>modules/.historial/</code>.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/6-06-modulo.png" alt="Paso 6: editor de código del módulo LLM (Ollama) con su META, su CONFIG y la función run"></p>
+<h3 id="paso-7--evaluar-un-flujo-con-un-dataset">Paso 7 · Evaluar un flujo con un dataset</h3>
+<p>Datasets → «+ Nuevo», cinco temas como ejemplos y «▶ Nuevo experimento» con tres evaluadores:</p>
+<pre><code class="language-text">nota_critico     (expresión)  output.get('puntuacion', 0) >= 8
+max_80_palabras  (expresión)  len(output.get('texto', '').split()) &#x3C;= 80
+juez_tema        (juez LLM)   ¿El párrafo trata el tema pedido y sus datos históricos son correctos?
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/mermaid-7.svg" class="diag" style="--w:928px" alt="Diagrama"></p>
+<p>Cada ejemplo corre como una ejecución normal (se puede abrir con «Hilo») y los evaluadores puntúan su salida. El resultado sale casi perfecto y eso es lo que hay que leer con cuidado: el crítico da 8 casi siempre y el juez, que es el mismo <code>qwen2.5:7b</code>, puso 0,80 a cuatro de cinco. En la captura del paso 8 el escritor sitúa Lepanto en el «Estrecho de Corinto» (fue en el golfo de Patras), el error sigue en la versión final y el crítico le da un 8. En otra ejecución con ese tema el escritor se pasó al chino a mitad de párrafo y también sacó un 8. Para detectar eso hacen falta ejemplos con <code>expected</code> y un juez más capaz que el modelo evaluado.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/7-07-experimento.png" alt="Paso 7: experimento con cinco ejemplos, tres evaluadores y sus puntuaciones"></p>
+<h3 id="paso-8--exportar-el-flujo-y-ejecutarlo-sin-el-estudio">Paso 8 · Exportar el flujo y ejecutarlo sin el estudio</h3>
+<p>Con el estudio en marcha (o desde «Exportar ▾» en el Estudio):</p>
+<pre><code class="language-bash">TOKEN=$(python3 -c "import json;print(json.load(open('settings.json'))['token'])")
+curl -s -H "X-Token: $TOKEN" -o escritor.zip \
+  "http://127.0.0.1:8790/api/projects/escritor-con-autocritica/export?format=py"
+unzip -q escritor.zip &#x26;&#x26; cd export_escritor-con-autocritica
+python3 -m venv .venv &#x26;&#x26; .venv/bin/pip install -r requirements.txt
+.venv/bin/python ejecutar.py
+</code></pre>
+<p>Donde <code>ejecutar.py</code>, dentro de esa carpeta, es:</p>
+<pre><code class="language-python">import asyncio
+from langgraph.checkpoint.memory import InMemorySaver
+import graph as G
+
+app = G.graph.builder.compile(checkpointer=InMemorySaver())
+
+async def main():
+    cfg = {"configurable": {"thread_id": "1"}}
+    async for paso in app.astream({"tema": "La batalla de Lepanto"}, cfg, stream_mode="updates"):
+        for nodo, cambios in paso.items():
+            print(f"{nodo:9} → {cambios}")
+
+asyncio.run(main())
+</code></pre>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/mermaid-8.svg" class="diag" style="--w:867px" alt="Diagrama"></p>
+<p>El ZIP lleva el compilador del estudio (<code>studio_runtime/</code>), los módulos que usa el flujo, el JSON del proyecto y un <code>requirements.txt</code> con las versiones exactas. <code>graph.py</code> no compila con <em>checkpointer</em>: lo pone quien lo sirve (<code>langgraph dev</code>) o tú, como en el script. Fíjate en que esta ejecución sí dio dos vueltas (7, 7 y 8) y en el error de geografía del primer párrafo del que habla el paso 7.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/estudio-agentes/8-08-exportar.svg" alt="Paso 8: el grafo exportado se ejecuta fuera del estudio y da dos vueltas antes de llegar a 8"></p>
+<blockquote>
+<p>El nodo Contador corre en subproceso con el intérprete del estudio: la exportación escribe su ruta en el <code>settings.json</code> del ZIP. Si lo llevas a otra máquina, ajusta <code>python_estudio</code> ahí.</p>
+</blockquote>
+<h2 id="tests">Tests</h2>
+<pre><code class="language-bash">.venv-studio/bin/python -m pytest -q          # 130 tests, unos 5 minutos
+.venv-studio/bin/python -m pytest -q -m llm   # 10 tests más con Ollama real, unos 2,5 minutos
+</code></pre>
+<p>Los marcadores están en <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/pytest.ini" target="_blank" rel="noopener"><code>pytest.ini</code></a>: <code>llm</code> y <code>gpu</code> quedan fuera por defecto. Los 6 de <code>gpu</code> generan voz, retratos y vídeo de verdad y no se han ejecutado para este README.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Fichero</th><th>Qué comprueba</th></tr></thead><tbody><tr><td><code>test_spike_lg.py</code>, <code>test_spike_f2.py</code>, <code>test_spike_f3.py</code></td><td>Que las APIs de LangGraph 1.2 se comportan como asume el diseño: <em>drain</em> con un interrupt pendiente, cancelar sin repetir tareas, bifurcar con <code>aupdate_state</code>, <code>TimeoutPolicy</code> con <em>heartbeat</em>, <code>error_handler</code> tras los reintentos</td></tr><tr><td><code>test_modules.py</code></td><td>Lectura de <code>META</code>/<code>CONFIG</code> por AST, errores de validación con su línea e imports prohibidos; protocolo de <code>runner.py</code></td></tr><tr><td><code>test_compiler.py</code></td><td>Aristas condicionales, joins, ciclo con límite de recursión, timeouts, cancelar mata el subproceso, la GPU exclusiva espera</td></tr><tr><td><code>test_engine.py</code></td><td>Pausar y continuar sin repetir nodos, detener, <em>breakpoints</em>, interrupt y reanudación, reconciliación tras reiniciar</td></tr><tr><td><code>test_api.py</code></td><td>Token obligatorio, versiones e importación de flujos, estado e historia por SSE, bifurcar y copiar hilos, reinicio sin perder datos</td></tr><tr><td><code>test_f2_api.py</code>, <code>test_f2_modulos.py</code></td><td>Agentes versionados, reejecutar un nodo, estrategias de <em>double-texting</em>, caché con TTL, <code>Send</code>, <code>Command</code>, subgrafos, Store, RSS y HTTP</td></tr><tr><td><code>test_f3_api.py</code>, <code>test_f3_export.py</code>, <code>test_f3_debate.py</code></td><td>Datasets, experimentos, programaciones con cron, <em>playground</em> de prompts, MCP, exportación (<code>graph.py</code> y API funcional) y la plantilla de debate</td></tr><tr><td><code>test_d9_flujos.py</code></td><td>Un flujo usado como herramienta del agente</td></tr><tr><td><code>test_ui.py</code>, <code>test_f2_ui.py</code>, <code>test_f3_ui.py</code>, <code>test_d9_ui.py</code></td><td>La GUI con Playwright: todas las rutas sin errores de consola, editar el lienzo y deshacer, guardar un módulo y usarlo sin reiniciar, responder un interrupt</td></tr><tr><td><code>test_f2_llm.py</code>, <code>test_f3_llm.py</code>, <code>test_d9_llm.py</code> (<code>-m llm</code>)</td><td>Router, memoria entre hilos, chat con calculadora, juez LLM, MCP y flujo como herramienta con <code>qwen2.5:7b</code></td></tr></tbody></table></div>
+<h2 id="estructura">Estructura</h2>
+<pre><code>demo/
+  generar_clip.py              Script de vídeo original (guion, voz, retrato, lip-sync, montaje)
+  studio/
+    server.py                  API REST, SSE, token y arranque
+    compiler.py                Flujo JSON → StateGraph de LangGraph
+    engine.py                  Ejecuciones, eventos, pausa, parada y double-texting
+    modules.py                 Descubrimiento y validación de módulos por AST
+    runner.py                  Ejecuta un módulo en subproceso (protocolo @@P/@@S/@@R)
+    db.py                      SQLite, ajustes y flujos en disco
+    assistants.py              Agentes: contexto y configuración versionados
+    f3.py                      Evaluadores, crons y playground
+    exportar.py                ZIP con graph.py, langgraph.json y funcional.py
+    modules/                   Los 21 tipos de nodo (LLM, router, agente, RSS, voz, vídeo…)
+    modules/tools/             Herramientas del agente: calculadora, memoria, confirmación
+    templates/                 Las seis plantillas de flujo
+    static/                    GUI sin build: app.js, views/ y CodeMirror vendorizado
+    tests/                     Tests con servidor real, Playwright y spikes de LangGraph
+    DISENO.md                  Documento de diseño (fases F1–F3 y decisiones)
+    legacy/                    Versión 1 del estudio, archivada
+</code></pre>
+<h2 id="problemas-frecuentes">Problemas frecuentes</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Síntoma</th><th>Causa y solución</th></tr></thead><tbody><tr><td><code>Falta el token o no es válido</code></td><td>La API exige el token. Está en <code>settings.json</code>; en la GUI se pide una vez y se guarda en una cookie</td></tr><tr><td><code>Ya está en marcha en el puerto 8790</code> y la URL no responde</td><td>Otro programa usa ese puerto. Cambia <code>port</code> en <code>settings.json</code> y vuelve a lanzar <code>./arrancar.sh</code></td></tr><tr><td><code>EmptyInputError: Received no input for __start__</code></td><td>Lanzaste una ejecución por la API sin <code>input</code>. Para empezar con los valores del nodo Entrada manda <code>{"input": {}}</code></td></tr><tr><td><code>FileNotFoundError</code> en Voz, Retrato, Lip-sync, Montaje o Concatenar</td><td>Son nodos del intérprete pesado (<code>demo/.venv</code>, Python 3.10 con torch), que no se instala con este README</td></tr><tr><td><code>ParseError: not well-formed</code> en el nodo Noticias</td><td>La URL no devuelve RSS ni Atom (le pasaba al feed de RTVE que traía antes la plantilla). Cambia <code>url_rss</code></td></tr><tr><td><code>Connection refused</code> en el puerto 11434</td><td>Ollama no está arrancado: <code>ollama serve</code></td></tr><tr><td><code>model "qwen2.5:7b" not found</code></td><td>Falta <code>ollama pull qwen2.5:7b</code> (o <code>nomic-embed-text</code> para la memoria)</td></tr><tr><td>Algo falla y la GUI no dice por qué</td><td><code>arrancar.sh</code> deja el log del servidor en <code>demo/studio/server.log</code></td></tr></tbody></table></div>
+<h2 id="sobre-el-proyecto">Sobre el proyecto</h2>
+<p>Herramienta personal, de un solo usuario, construida en tres fases a partir de un documento de diseño: <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/DISENO.md" target="_blank" rel="noopener"><code>DISENO.md</code></a> recoge el objetivo, las decisiones (D1–D9), lo que se verificó de LangGraph antes de escribir código y los criterios de aceptación de cada fase. Está escrito para que una sesión de Claude Code lo implementara leyendo solo ese documento, y antes pasó por una revisión de varios agentes revisores que está en <a href="https://github.com/femogo/studio_stadio/blob/HEAD/demo/studio/REVISION_EGM.md" target="_blank" rel="noopener"><code>REVISION_EGM.md</code></a>.</p>
+<p>El punto de partida es <code>demo/generar_clip.py</code>, un script que genera el vídeo de un personaje histórico hablando a cámara. En el estudio ese proceso es una plantilla más («Clip de personaje» y «Debate histórico»), y la versión 1 está archivada en <code>legacy/</code>. Esas plantillas usan <a href="https://github.com/OpenTalker/SadTalker" target="_blank" rel="noopener">SadTalker</a>, que no se incluye (<code>git clone https://github.com/OpenTalker/SadTalker.git demo/SadTalker</code>), y un segundo entorno Python 3.10 con torch, Kokoro y SDXL que tampoco está en el repositorio. Las imágenes y vídeos generados con IA no se publican.</p>
+<p><strong>Autor:</strong> Fernando Morales · <a href="https://femogo.github.io" target="_blank" rel="noopener">femogo.github.io</a> · <a href="https://github.com/femogo" target="_blank" rel="noopener">GitHub</a></p>

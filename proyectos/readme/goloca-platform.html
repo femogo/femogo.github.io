@@ -1,0 +1,320 @@
+<h1 id="goloca-ai--devops-infrastructure-platform">Goloca AI — DevOps Infrastructure Platform</h1>
+<p><strong>Laboratorio de infraestructura de 6 meses sobre hardware real. Sin ejercicios académicos.</strong></p>
+<p>Construcción desde cero de la plataforma que sustentaría a <strong>Goloca AI</strong>, una startup ficticia
+de agentes de IA para empresa. Cada componente se despliega, se rompe a propósito y se
+documenta como si estuviera en producción: persistencia, observabilidad, control de acceso y
+recuperación ante fallos.</p>
+<p>Este repositorio no es un tutorial seguido paso a paso. Es la bitácora de una infraestructura
+que existe, con sus decisiones justificadas, sus desviaciones del plan y sus incidentes reales.</p>
+<hr>
+<h2 id="estado-actual">Estado actual</h2>
+<p><strong>Proyecto 1 de 6 · ~72% · última sesión: 28 agosto 2026</strong></p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Mini-proyecto</th><th>Estado</th></tr></thead><tbody><tr><td>1.1 · Segmentación de red con FortiGate</td><td>🔄 En progreso (~40%)</td></tr><tr><td>1.2 · SSL-VPN + DDNS</td><td>⏸️ Pendiente</td></tr><tr><td>1.3 · Proxmox VE bare-metal</td><td>✅ Completado</td></tr><tr><td>1.4 · Template Ubuntu + cloud-init</td><td>✅ Completado</td></tr><tr><td>1.5 · Bastión + VS Code Remote SSH</td><td>✅ Completado</td></tr><tr><td>1.6 · Baseline Linux + Docker</td><td>✅ Completado</td></tr></tbody></table></div>
+<p><strong>Funcionando ahora mismo:</strong> FortiGate como router y firewall perimetral, hipervisor Proxmox
+con dos VMs endurecidas y un contenedor LXC, toda la infraestructura del laboratorio migrada
+a <code>10.20.0.0/24</code> detrás del cortafuegos, y salida a Internet mediante política con NAT.</p>
+<p><strong>Aún no hecho:</strong> el switch interno del FortiGate sigue sin partir en zonas (la red del
+laboratorio es plana), la política de salida es transitoria y permisiva, y no hay acceso
+remoto por VPN.</p>
+<p>El detalle sesión a sesión, con decisiones, desviaciones y deuda técnica, está en
+<a href="https://github.com/femogo/goloca-platform/blob/HEAD/PROGRESS-LOG.md" target="_blank" rel="noopener"><code>PROGRESS-LOG.md</code></a>. El plan completo de los 6 meses, en
+<a href="https://github.com/femogo/goloca-platform/blob/HEAD/ROADMAP.md" target="_blank" rel="noopener"><code>ROADMAP.md</code></a>.</p>
+<hr>
+<h2 id="arquitectura-de-red">Arquitectura de red</h2>
+<p>Segmentación híbrida: los equipos físicos entran por puertos del FortiGate; las máquinas
+virtuales llegan etiquetadas por un troncal 802.1Q hacia el hipervisor.</p>
+<pre><code>                    INTERNET
+                        │
+                 HGU Movistar ──┬── AP WiFi        RED DOMÉSTICA
+                                │   (fuera del lab)  192.168.1.0/24
+                                ▼ WAN1
+        ╔═══════════════════════════════════════════════════╗
+        ║          FortiGate 30E · fgt-prod-01              ║
+        ║                                                   ║
+        ║  Grupo MGMT (puertos físicos)   Troncal 802.1Q    ║
+        ║       10.10.0.1/24              VLAN 20 SERVERS   ║
+        ║                                 VLAN 30 DMZ       ║
+        ╚═══┬══════════════════════════════════┬════════════╝
+            │                                  │
+      workstations                    ┌────────▼─────────┐
+      NIC de gestión                  │  Proxmox VE 9.2  │
+      del hipervisor                  │  vmbr0 VLAN-aware│
+                                      │                  │
+                                      │ bastión · app01  │
+                                      │ nginx-dmz (P2)   │
+                                      └──────────────────┘
+</code></pre>
+<p><strong>Por qué un troncal y no un puerto por zona.</strong> El hipervisor tiene una sola NIC integrada.
+Con segmentación puramente física, toda máquina virtual quedaría encerrada en la zona a la que
+estuviese puenteada esa tarjeta, lo que hacía imposible el reverse proxy en DMZ previsto para
+P2. El enlace Proxmox↔FortiGate es punto a punto —no interviene ningún switch— así que el
+motivo original para descartar VLANs (el switch no es gestionable) no aplica en ese tramo.
+Razonamiento completo en la sección 4.1 del roadmap.</p>
+<p><strong>Por qué la NIC USB se dedica a gestión.</strong> Separar plano de gestión y plano de datos hace que
+un error en las VLANs o los bridges no deje al hipervisor incomunicado. Importa: el servidor
+no tiene monitor ni teclado conectados.</p>
+<hr>
+<h2 id="recorrido-por-los-6-proyectos">Recorrido por los 6 proyectos</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Proyecto</th><th>Mes</th><th>Contenido</th><th>Estado</th></tr></thead><tbody><tr><td><strong>P1</strong></td><td>1</td><td>Networking, FortiGate, Proxmox, VMs Ubuntu endurecidas</td><td>🔄 En progreso</td></tr><tr><td><strong>P2</strong></td><td>2</td><td>Docker Compose, NGINX en DMZ, PostgreSQL, Redis</td><td>⏳ Siguiente</td></tr><tr><td><strong>P3</strong></td><td>3</td><td>K3s, Helm, Ingress, pgvector</td><td>⏳ Futuro</td></tr><tr><td><strong>P4</strong></td><td>4</td><td>GitHub Actions, Trivy, Prometheus, Grafana, Loki</td><td>⏳ Futuro</td></tr><tr><td><strong>P5</strong></td><td>5</td><td>AWS, Terraform, Ansible, VPN site-to-site</td><td>⏳ Futuro</td></tr><tr><td><strong>P6</strong></td><td>6</td><td>Hardening CIS, Vault, disaster recovery, Ollama en GPU</td><td>⏳ Futuro</td></tr></tbody></table></div>
+<p>Cada proyecto reutiliza la infraestructura del anterior. Nada se tira y nada se despliega
+en el vacío.</p>
+<hr>
+<h2 id="incidentes-reales-resueltos">Incidentes reales resueltos</h2>
+<p>La parte del portfolio que no se puede copiar de un tutorial.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Incidente</th><th>Causa raíz</th><th>Resolución</th></tr></thead><tbody><tr><td>Ambas VMs sin SSH tras reiniciar</td><td><code>systemctl restart</code> no implica <code>enable</code>: el servicio corría en memoria sin enlace en <code>multi-user.target.wants/</code></td><td>Edición del disco de la VM apagada con <code>guestfish</code> para crear el symlink. <a href="https://github.com/femogo/goloca-platform/blob/HEAD/runbooks/06-vm-ssh-recovery-guestfish.md" target="_blank" rel="noopener">Runbook</a></td></tr><tr><td>Clientes de la LAN sin salida a Internet, sin error visible</td><td>Subredes solapadas: <code>192.168.1.0/24</code> presente en la interfaz WAN y en la LAN a la vez, dejando ambiguo el camino de retorno</td><td>Renumerar la red interna a <code>10.20.0.1/24</code></td></tr><tr><td>Aviso de sobreaprovisionamiento del thin-pool LVM</td><td>Las VMs nacieron en el pool del disco del sistema en lugar del pool dedicado</td><td><code>qm move-disk</code> en caliente. <a href="https://github.com/femogo/goloca-platform/blob/HEAD/runbooks/03-storage-move-disk.md" target="_blank" rel="noopener">Runbook</a></td></tr><tr><td>FortiGate de segunda mano sin credenciales y con el botón de reset inoperativo</td><td>—</td><td>Consola serie y cuenta <code>maintainer</code>, cuya contraseña deriva del número de serie</td></tr><tr><td>Intentos de login espurios en la consola serie</td><td>Diafonía TX/RX del cable: el equipo recibía su propio eco como pulsaciones</td><td>Reasentar el conector y cambiar de puerto USB</td></tr><tr><td>Migrar el hipervisor de red sin monitor ni teclado</td><td>—</td><td>Direccionamiento dual en caliente: responde en la red vieja y la nueva a la vez hasta confirmar</td></tr><tr><td>Reconfigurar VMs aisladas en la red equivocada</td><td>—</td><td><code>qemu-guest-agent</code> por canal virtio, sin depender de la red ni de contraseña de consola</td></tr></tbody></table></div>
+<hr>
+<h2 id="hardware">Hardware</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Componente</th><th>Especificación</th></tr></thead><tbody><tr><td><strong>Host Proxmox</strong></td><td>Intel i5 10ª gen · 32 GB DDR4 · RTX 4060 (8 GB)</td></tr><tr><td><strong>Almacenamiento</strong></td><td>4× NVMe (3×238 GB + 1×465 GB) + SSD SATA 223 GB para backups</td></tr><tr><td><strong>Red del host</strong></td><td>NIC integrada (troncal 802.1Q) + adaptador USB 3.0-Gigabit (gestión)</td></tr><tr><td><strong>Firewall</strong></td><td>FortiGate 30E · FortiOS 6.2.5</td></tr><tr><td><strong>Switch</strong></td><td>D-Link DGS-1005P (L2 no gestionable) — situado <strong>delante</strong> del FortiGate, en la red doméstica</td></tr><tr><td><strong>Workstations</strong></td><td>PC Windows (desarrollo) · Portátil (administración)</td></tr></tbody></table></div>
+<blockquote>
+<p>El HDD de 1 TB que figuraba en la planificación inicial no está presente (desviación D-04).
+Los backups van al SSD SATA.</p>
+</blockquote>
+<hr>
+<h2 id="stack-técnico">Stack técnico</h2>
+<p><strong>En uso hoy:</strong> FortiGate 30E · Proxmox VE 9.2 · LVM-thin · Ubuntu Server 24.04 LTS ·
+cloud-init · OpenSSH con ProxyJump · UFW · systemd/journald · Docker Engine · VLANs 802.1Q</p>
+<p><strong>Por venir:</strong> Docker Compose · NGINX · PostgreSQL 16 · Redis · K3s · Helm · MetalLB ·
+GitHub Actions · Trivy · Prometheus · Grafana · Loki · AWS · Terraform · Ansible · Vault ·
+Ollama</p>
+<hr>
+<h2 id="estructura-del-repositorio">Estructura del repositorio</h2>
+<pre><code>goloca-platform/
+├── README.md                     Este archivo
+├── ROADMAP.md                    Plan técnico de los 6 meses y decisiones de arquitectura
+├── PROGRESS-LOG.md               Bitácora operacional: sesiones, incidentes, deuda técnica
+├── docs/                         Documentación técnica con trade-offs
+│   ├── 01-network-architecture.md
+│   ├── 01-vlan-zoning-rationale.md
+│   ├── 03-proxmox-architecture-decision.md
+│   ├── 03-storage-design.md
+│   ├── 04-vm-provisioning-strategy.md
+│   ├── 05-bastion-host-pattern.md
+│   ├── 06-linux-baseline-spec.md
+│   ├── 06-hardening-checklist.md
+│   ├── 06-docker-installation.md
+│   └── 06-defense-in-depth-rationale.md
+├── infrastructure/
+│   ├── fortigate/backups/        Configuraciones sanitizadas del firewall
+│   ├── linux-baseline/           baseline-setup.sh (idempotente, parametrizado por rol)
+│   ├── proxmox/
+│   └── docker/
+├── runbooks/                     Procedimientos autocontenidos para ejecutar bajo presión
+│   ├── 01-fortigate-serial-recovery.md
+│   ├── 01-serial-console-crosstalk.md
+│   ├── 01-overlapping-subnets-debug.md
+│   ├── 03-proxmox-ip-migration-dual-addressing.md
+│   ├── 03-storage-move-disk.md
+│   ├── 04-vm-network-reconfig-guest-agent.md
+│   ├── 06-vm-ssh-recovery-guestfish.md
+│   ├── 06-systemd-enable-offline.md
+│   ├── 06-ufw-remote-safe-apply.md
+│   └── 06-docker-install-validate.md
+└── scripts/
+</code></pre>
+<p>Los documentos llevan el prefijo del mini-proyecto que los originó. Los runbooks son
+autocontenidos a propósito: deben poder ejecutarse sin abrir ningún otro fichero.</p>
+<hr>
+<h2 id="nota-sobre-datos-sensibles">Nota sobre datos sensibles</h2>
+<p>Este repositorio documenta infraestructura real en funcionamiento, por lo que la información
+que permitiría localizarla o acceder a ella se sustituye deliberadamente por marcadores:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Marcador</th><th>Sustituye a</th></tr></thead><tbody><tr><td><code>203.0.113.10</code></td><td>La IP pública real (rango RFC 5737, reservado para documentación)</td></tr><tr><td><code>&#x3C;DDNS-HOSTNAME></code></td><td>El nombre DDNS real del laboratorio</td></tr><tr><td><code>FGT30E&#x3C;SERIAL-REDACTED></code></td><td>El número de serie del FortiGate</td></tr></tbody></table></div>
+<p>El serial se redacta porque la cuenta de recuperación <code>maintainer</code> de FortiOS deriva su
+contraseña de él.</p>
+<p>Las configuraciones de red se publican <strong>sanitizadas</strong>: los hashes de credenciales
+(<code>set password ENC ...</code>) y las claves privadas de certificados nunca se versionan. Ver
+<a href="https://github.com/femogo/goloca-platform/blob/HEAD/infrastructure/fortigate/backups/README.md" target="_blank" rel="noopener"><code>infrastructure/fortigate/backups/README.md</code></a>.</p>
+<p>El direccionamiento privado (<code>10.x</code>, <code>192.168.x</code>) sí se documenta íntegro: es RFC 1918, no es
+accesible desde Internet, y es precisamente el contenido técnico que este portfolio muestra.</p>
+<hr>
+<h2 id="objetivo">Objetivo</h2>
+<p>Poder sostener una conversación técnica sobre arquitectura de red, troubleshooting real,
+observabilidad, automatización y decisiones de infraestructura — no recitar herramientas.</p>
+<p><strong>Perfiles objetivo:</strong> DevOps Junior · Cloud Engineer Junior · Platform Engineer Junior ·
+SRE Junior, en remoto en Europa.</p>
+<hr>
+<h2 id="contacto">Contacto</h2>
+<ul>
+<li><strong>Autor:</strong> Fernando Morales (<a href="https://github.com/femogo" target="_blank" rel="noopener">@femogo</a>)</li>
+<li><strong>Inicio:</strong> mayo 2026</li>
+</ul>
+<hr>
+<p><strong>Última actualización:</strong> 28 de agosto de 2026</p>

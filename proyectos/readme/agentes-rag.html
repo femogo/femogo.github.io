@@ -1,0 +1,155 @@
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agentes-rag/0-banner.png" alt="Debate RAG"></p>
+<h1 id="debate-rag--agentes-con-corpus-propio-y-cómo-medir-si-funcionan">Debate RAG — agentes con corpus propio, y cómo medir si funcionan</h1>
+<p>Un sistema de <strong>RAG multiagente</strong> donde cada agente recupera de su propio corpus
+y discute con el otro. Y, alrededor, la crónica de cómo se intentó medir la
+calidad de lo que genera un modelo local, y por qué la primera forma de medirlo
+no valía.</p>
+<p>Todo con modelos locales —Ollama y ChromaDB— en un contenedor LXC de Proxmox con
+una RTX 4060 de 8 GB. Ninguna llamada a una API de pago.</p>
+<blockquote>
+<h3 id="este-código-lo-escribió-una-ia">Este código lo escribió una IA</h3>
+<p>No escribí ni una línea de este repositorio. Lo escribió <strong>Claude</strong>,
+dirigido por mí a lo largo de varias sesiones. Yo puse el objetivo, las
+restricciones que no se negocian y el criterio de cuándo algo estaba mal; la
+IA puso el código.</p>
+<p>La crónica de la construcción, <strong>narrada por la propia IA</strong> —con los errores
+que cometió y lo que hubo que tirar—, está en
+<a href="https://github.com/femogo/agentes-rag-debate/blob/HEAD/docs/COMO-SE-CONSTRUYO.md" target="_blank" rel="noopener">docs/COMO-SE-CONSTRUYO.md</a>.</p>
+<p>Uno de los seis proyectos de
+<a href="https://github.com/femogo/laboratorio-ia-local" target="_blank" rel="noopener">laboratorio-ia-local</a>.</p>
+</blockquote>
+<hr>
+<h2 id="lo-más-interesante-del-repositorio-no-es-que-funcione">Lo más interesante del repositorio no es que funcione</h2>
+<p>Es cómo se descubrió que la forma de medirlo <strong>no</strong> funcionaba.</p>
+<p>Sobre esta misma base se montó en su día un pipeline de generación de contenido
+—hoy en su propio repositorio,
+<a href="https://github.com/femogo/fabrica-video-narrado" target="_blank" rel="noopener">fabrica-video-narrado</a>— y con
+él hizo falta responder a una pregunta incómoda: ¿es bueno el texto que genera?</p>
+<p>Para eso se montó un juez automático —<em>LLM-as-a-judge</em>— con el mismo modelo
+local. Se usó en cuatro tandas de benchmarks y produjo números convincentes.
+Después se calibró contra lectura humana sobre seis generaciones difíciles,
+elegidas a propósito:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Diseño del juez</th><th>Cómo funcionaba</th><th>Acierto</th></tr></thead><tbody><tr><td><strong>v1</strong></td><td>Pide veredicto SÍ/NO directo al modelo</td><td><strong>3 de 6</strong></td></tr><tr><td><strong>v2</strong></td><td>Le quita el veredicto: el modelo sólo identifica entidades y Python calcula el acuerdo</td><td><strong>0 de 6</strong> — peor</td></tr></tbody></table></div>
+<p>El patrón de fallo de v1 es revelador: el juez identificaba correctamente quién
+actuaba y quién recibía, <strong>citaba la línea que lo probaba</strong>, y a continuación
+respondía lo contrario. El paso final SÍ/NO estaba desconectado de su propio
+razonamiento.</p>
+<p>El v2 falló por otra vía: etiquetaba como agente al protagonista <em>gramatical</em>
+—el sujeto de más frases, típicamente reaccionando— en lugar de a quien ejecuta
+la acción del tema.</p>
+<p><strong>La consecuencia se asumió entera:</strong> las columnas de esas métricas en tres de
+los cuatro ficheros de benchmark se declararon <strong>ruido, no señal</strong>, y las
+conclusiones cuantitativas que dependían de ellas quedaron invalidadas. Sólo
+sobrevivió la métrica que valida el código y no un modelo —el conteo de líneas—
+y la latencia.</p>
+<p>El harness se reescribió en consecuencia: la ejecución en vivo <strong>ya no llama a
+ningún juez</strong>. Se añadió <code>--exportar-revision</code>, que genera una hoja de texto
+plano con las generaciones y casillas vacías para juzgar a mano.</p>
+<blockquote>
+<p>Es más fácil publicar los números bonitos que retirarlos. Esa decisión está
+contada entera, con el patrón de fallo caso por caso, en
+<a href="https://github.com/femogo/agentes-rag-debate/blob/HEAD/docs/COMO-SE-CONSTRUYO.md" target="_blank" rel="noopener">docs/COMO-SE-CONSTRUYO.md</a>.</p>
+</blockquote>
+<hr>
+<h2 id="qué-sí-quedó-medido">Qué sí quedó medido</h2>
+<p>Con el juez retirado, lo que queda son medidas de código. La serie completa
+—10 temas de rol ambiguo, dos modos de generación, tres versiones de plantilla—
+dejó una conclusión sólida y accionable:</p>
+<p><strong>El cuello de botella era la plantilla de instrucciones, no el modelo.</strong> Una
+plantilla de 40 reglas, llena de prohibiciones («nunca uses metáforas del
+animal», «nunca copies vocabulario del contexto»), eliminaba justo los
+marcadores que hacían el texto reconocible. Sustituirla por una plantilla con
+<strong>dos ejemplos dorados</strong> —few-shot en vez de reglas— mejoró el resultado, y el
+conteo de líneas pasó a acertar al primer intento el 100 % de las veces.</p>
+<p>Y un hallazgo negativo que también se conservó: añadir un campo más al plan
+intermedio empeoró el resultado —el modelo generaba el mismo rasgo genérico para
+todos los temas— y <strong>se revirtió</strong>, con la nota puesta en el código.</p>
+<hr>
+<h2 id="el-debate-multiagente-sobre-corpus-propio">El debate multiagente sobre corpus propio</h2>
+<p>Dos agentes, cada uno con su colección en ChromaDB, discuten un tema. Marx
+recupera de <em>El Capital</em> y el <em>Manifiesto</em>; Smith, de <em>La Riqueza de las
+Naciones</em>. Ambos son de dominio público y <strong>van incluidos en el repositorio</strong>.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agentes-rag/1-02-marx-vs-smith.png" alt="Marx vs Smith"></p>
+<pre><code class="language-bash">python debate.py "el papel de la propiedad privada en la prosperidad de la sociedad"
+</code></pre>
+<p>Lo que evita que sea un intercambio de tópicos:</p>
+<ul>
+<li><strong>Cada agente recupera de su propio corpus</strong>, no de uno común. Los fragmentos
+que fundamentan a Marx nunca los ve Smith.</li>
+<li><strong>Se le pasa lo ya dicho</strong> para que no se repita: cada intervención debe
+aportar un argumento nuevo.</li>
+<li><strong><code>repeat_penalty</code> a 1,3</strong> y una instrucción explícita de no parafrasear al
+oponente. Sin eso, los modelos pequeños entran en bucle de acuerdo cortés.</li>
+<li><strong>Recorte a un número máximo de frases</strong>, porque un modelo suelto se va a
+quince párrafos.</li>
+</ul>
+<p>Y una interfaz web con streaming palabra a palabra por SSE, para el mismo motor
+sobre otro corpus:</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/agentes-rag/2-01-consulta.png" alt="Interfaz de consulta"></p>
+<hr>
+<h2 id="el-pipeline-de-vídeo-ya-no-vive-aquí">El pipeline de vídeo ya no vive aquí</h2>
+<p>El pipeline de generación de contenido que motivó todo lo anterior —texto, voz,
+subtítulos, imágenes y montaje— se reescribió desde cero como proyecto propio:
+<strong><a href="https://github.com/femogo/fabrica-video-narrado" target="_blank" rel="noopener">fabrica-video-narrado</a></strong>. No
+comparte código con este repositorio.</p>
+<p>Lo que se queda aquí es el motor de debate y la lección de medición, que es lo
+que valía la pena conservar de aquella etapa.</p>
+<hr>
+<h2 id="corpus-lo-que-no-está-aquí">Corpus: lo que no está aquí</h2>
+<p>El sistema se desarrolló también sobre un corpus con derechos de autor. <strong>Ese
+material no forma parte del repositorio</strong> —ni los textos, ni la base vectorial,
+ni los embeddings derivados—, y <code>.gitignore</code> lo excluye explícitamente.</p>
+<p>Lo que sí está: los textos de Marx y Smith, de dominio público, con los que el
+motor de debate es reproducible de principio a fin.</p>
+<p>Para usar un corpus propio, <code>ingesta.py</code> sirve de referencia: trocea en
+fragmentos de 800 caracteres con 150 de solape, embebe con <code>nomic-embed-text</code> y
+crea una colección por agente.</p>
+<hr>
+<h2 id="arrancar">Arrancar</h2>
+<p>Requiere <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a> con <code>nomic-embed-text</code> y un modelo de chat.</p>
+<pre><code class="language-bash">python -m venv venv &#x26;&#x26; ./venv/bin/pip install -r requirements.txt
+./venv/bin/python ingesta.py          # crea las colecciones de marx y smith
+./venv/bin/python debate.py "un tema"
+</code></pre>
+<p>Para la interfaz web:</p>
+<pre><code class="language-bash">./venv/bin/python run.py              # http://localhost:8000
+</code></pre>
+<p>El recorrido completo está en <a href="https://github.com/femogo/agentes-rag-debate/blob/HEAD/docs/TUTORIAL.md" target="_blank" rel="noopener">docs/TUTORIAL.md</a>.</p>
+<hr>
+<h2 id="estructura">Estructura</h2>
+<pre><code>debate.py                    debate Marx vs Smith por consola
+app.py, run.py               interfaz web con streaming por SSE
+ingesta.py                   corpus → fragmentos → embeddings → ChromaDB
+index.html                   página de la interfaz web
+textos/marx/, textos/smith/  El Capital · Manifiesto · La Riqueza de las Naciones
+docs/COMO-SE-CONSTRUYO.md    la crónica, incluida la retirada del juez
+docs/TUTORIAL.md             recorrido completo, de la ingesta a la evaluación
+</code></pre>
+<hr>
+<h2 id="estado">Estado</h2>
+<p>Proyecto <strong>de investigación</strong>, no de producción. El motor de debate funciona de
+principio a fin y es reproducible con los textos incluidos.</p>
+<p>Se publica sobre todo por lo que documenta: cómo se mide un sistema generativo,
+y qué hacer cuando descubres que tu forma de medirlo no valía.</p>
+<h2 id="licencia">Licencia</h2>
+<p><a href="https://github.com/femogo/agentes-rag-debate/blob/HEAD/LICENSE" target="_blank" rel="noopener">MIT</a>. Los textos de <code>textos/</code> son de dominio público.</p>

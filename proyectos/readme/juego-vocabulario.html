@@ -1,0 +1,263 @@
+<h1 id="vocabulario">Vocabulario</h1>
+<p>Juego de vocabulario inglés para Android. Sale una palabra, eliges entre varias
+opciones, y un motor de repetición espaciada decide cuándo vuelve a salir.</p>
+<p>Sin cuentas, sin anuncios, sin tandas: el juego no tiene final. Lo único que
+sale a la red es la descarga del diccionario, y solo cuando se pulsa el botón.
+El progreso nunca abandona el dispositivo.</p>
+<h2 id="cómo-funciona-el-motor">Cómo funciona el motor</h2>
+<p>Cada palabra está en una caja del 1 al 6. Acertar la sube una caja y aleja la
+siguiente revisión; fallar la devuelve a la caja 1.</p>
+<p><strong>El espaciado se mide en preguntas respondidas, no en tiempo.</strong> El motor no
+sabe qué día es. Una tarde de tres horas y una semana sin abrir la aplicación
+son exactamente lo mismo para él: lo único que avanza es el contador de
+preguntas.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Caja</th><th>Vuelve a preguntarse dentro de</th></tr></thead><tbody><tr><td>1</td><td>12 preguntas</td></tr><tr><td>2</td><td>95 preguntas</td></tr><tr><td>3</td><td>750 preguntas</td></tr><tr><td>4</td><td>6000 preguntas</td></tr></tbody></table></div>
+<p><strong>Cuatro cajas, no seis</strong>, y eso está medido. Comparadas cinco escalas contra un
+jugador simulado que aprende y olvida, en partidas de veinte mil preguntas:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>cajas</th><th>palabras vistas</th><th>recordadas al final</th><th>sabidas con soltura</th><th>acierto</th></tr></thead><tbody><tr><td>3</td><td>2971</td><td>2702</td><td>2405</td><td>62 %</td></tr><tr><td>4</td><td>2622</td><td>2546</td><td><strong>2567</strong></td><td>67 %</td></tr><tr><td>5</td><td>2365</td><td>2330</td><td>2334</td><td>70 %</td></tr><tr><td>6</td><td>2142</td><td>2123</td><td>2123</td><td>73 %</td></tr><tr><td>8</td><td>1850</td><td>1839</td><td>1833</td><td>76 %</td></tr></tbody></table></div>
+<p>Menos cajas enseñan más, al revés de lo que parece: se ven muchas más palabras
+distintas y esa amplitud compensa de sobra tener menos repasos por palabra.
+Tres recordaban todavía algo más, pero bajan las sabidas con soltura y el
+acierto cae al 62 %, que es jugar fallando cuatro de cada diez.</p>
+<p>Es lo contrario de repetir más lo que ya sabes: lo dominado se espacia para
+dejar sitio a lo que todavía falla.</p>
+<p>El precio de contar en turnos está asumido a conciencia: repasar algo a los
+treinta días funciona porque han pasado treinta días, y midiendo en preguntas el
+olvido real de una temporada sin jugar no se refleja. A cambio, el juego va al
+ritmo de quien juega y no al del calendario.</p>
+<p>En modo mixto la dirección de la pregunta cambia con el dominio. Las cajas 1 y 2
+preguntan inglés a español, que es reconocer. A partir de la 3 se invierte a
+español a inglés, que es producir y cuesta bastante más.</p>
+<h3 id="los-distractores">Los distractores</h3>
+<p>Es la parte que decide si el juego mide algo. Con opciones al azar se aprueba
+por eliminación sin saber la palabra, y el motor acaba registrando dominio donde
+no lo hay. Aquí los distractores comparten categoría gramatical con la respuesta
+correcta, salen de una banda de frecuencia parecida, y nunca son también válidos
+como traducción.</p>
+<h2 id="qué-se-pregunta-y-de-dónde-sale">Qué se pregunta y de dónde sale</h2>
+<p>No hay sesiones ni cortes por día. El planificador no conoce más fecha que el
+<code>dueAt</code> de cada palabra, que es cuándo toca repasarla. La cola interna de 40
+preguntas se rellena antes de agotarse y nunca se ve terminar; cerrar la
+aplicación tampoco corta nada, porque la ventana de aciertos que ajusta la
+dificultad se guarda con el resto del progreso.</p>
+<p>(La simulación de <code>RecorridoTest</code> sí agrupa respuestas por días, pero eso es el
+banco de pruebas modelando uso realista, no el comportamiento de la aplicación.)</p>
+<p>Cada vez que la cola se rellena, se arma en tres capas: una reserva de palabras
+nuevas, los repasos ya vencidos empezando por las cajas bajas, y si sobra sitio,
+lo que vence más pronto. Las novedades se intercalan con los repasos en vez de
+salir en bloque: diez palabras desconocidas seguidas es donde se abandona.</p>
+<p><strong>El reparto entre niveles no es una tabla fija.</strong> El peso de cada nivel es lo
+que le falta por dominar, atenuado por lo abierto que esté —un nivel se abre del
+todo cuando el anterior tiene una base—. Así A1 acapara al principio y cede sitio
+a A2 y B1 por sí solo, sin números escritos a mano que recalibrar cada vez que
+cambia el diccionario. La tasa de acierto de las últimas 50 respuestas mueve el
+centro de gravedad: yendo sobrado se mezcla más material difícil, atascándose se
+concentra abajo.</p>
+<p><strong>Dominar palabras devuelve sitio a las nuevas.</strong> Medido en partidas de treinta
+mil preguntas: las dominadas salen de circulación —1898 al final— y las que están
+a medias se estabilizan en torno a 350, que es una carga sostenible. El flujo de
+novedades no acelera, se asienta en un ritmo constante.</p>
+<p>Ese ritmo lo marca el mínimo de novedades, y elegirlo también se midió. Al 5 %
+entraban 93 palabras nuevas por cada dos mil preguntas; al 10 % salen más
+palabras vistas <strong>y</strong> más dominadas, así que no es un intercambio. Al 15 % entran
+tantas que casi ninguna llega a la última caja, y al 25 % ninguna: el diccionario
+se recorre sin aprender nada.</p>
+<p><strong>La reserva de novedades cede cuando hay atasco</strong>, y esto costó dos intentos.
+Con reserva fija del 35 %, medido en simulación a tres meses: 2053 palabras
+vistas en lugar de 670, y <strong>ninguna</strong> en la última caja, frente a 367. Entraban
+palabras nuevas más deprisa de lo que se podían repasar y la deuda crecía sin
+límite. Ahora la reserva se divide por lo desbordada que esté la capacidad de
+repaso y solo conserva un mínimo, para que descubrir nunca se pare del todo.</p>
+<p>Con eso, a tres meses: 681 palabras vistas, 317 en la última caja, y cinco
+niveles tocados en lugar de dos. Cuesta que A1 tarde más en asentarse —69 % en
+vez de 95 %— porque el esfuerzo se reparte. Es el intercambio que se eligió.</p>
+<h2 id="el-reintento-inmediato">El reintento inmediato</h2>
+<p>Además del espaciado, lo recién fallado vuelve a la cola entre ocho y dieciséis
+preguntas más adelante. Es más corto que el intervalo de la primera caja y sirve
+para que fallar tenga consecuencia inmediata sin repetir la palabra a
+continuación, que sería contestar de memoria.</p>
+<p>Antes de medir el espaciado en turnos esto era imprescindible: con intervalos de
+reloj, jugando a tres segundos por palabra, de sesenta palabras falladas solo
+diecisiete volvían a aparecer en trescientas preguntas, y la primera en la
+pregunta doscientos treinta y dos. Ahora que todo va por turnos sigue siendo
+útil, pero ya no tapa un agujero.</p>
+<h2 id="la-barra-de-nivel">La barra de nivel</h2>
+<p>Sobre la pregunta hay una escala del marco europeo, un tramo por nivel, que se
+colorea de rojo a verde según lo asentado que esté cada uno.</p>
+<p>No mide con palabras dominadas o sin dominar, sino con el avance dentro de la
+escala de cajas: una palabra en la caja 3 de 6 aporta la mitad. Con el criterio
+de todo o nada, alguien con cientos de palabras a medias vería todo en cero
+durante semanas, que es justo cuando más falta hace ver que se avanza.</p>
+<p>Las palabras del diccionario que no se han visto cuentan como cero: el nivel no
+es lo que sabes de lo que has tocado, sino de todo lo que hay. Y no se salta un
+nivel por saber palabras sueltas de los de arriba; hace falta la base.</p>
+<p>El nivel es una estimación a partir del reparto por frecuencia, no una
+certificación.</p>
+<h2 id="estructura">Estructura</h2>
+<pre><code>engine/   Kotlin puro: cajas, calendario de repaso, generación de preguntas.
+          No depende de Android, así que se prueba en cualquier máquina.
+app/      Interfaz en Jetpack Compose y persistencia con Room.
+tools/    Lo necesario para generar y validar el diccionario.
+</code></pre>
+<p>La separación no es decorativa: toda la lógica que importa está en <code>engine</code> y
+tiene pruebas. La capa de Android solo pinta y guarda.</p>
+<h2 id="compilar">Compilar</h2>
+<pre><code class="language-bash">./gradlew :engine:test        # pruebas del motor, sin SDK de Android
+./gradlew :app:assembleDebug  # APK en app/build/outputs/apk/debug/
+</code></pre>
+<p>Cada push a <code>main</code> compila el APK en GitHub Actions y lo deja como artefacto
+descargable en la pestaña Actions. Se instala en el móvil sin más trámite.</p>
+<p>La clave de depuración (<code>app/debug.keystore</code>) está en el repositorio a
+propósito. Sin ella cada ejecución del CI genera la suya, los APK salen firmados
+distinto, y Android rechaza instalar uno encima de otro con “aplicación no
+instalada”. No es un secreto: la clave de depuración usa la contraseña “android”
+por diseño y no da acceso a nada. Publicar en Play Store sí exigiría una clave
+de firma propia, esa fuera del repositorio.</p>
+<h2 id="módulos">Módulos</h2>
+<p>Cada módulo es un juego con su propio vocabulario, su propio progreso y su
+propia barra de nivel. Vienen dos de serie: las palabras más frecuentes del
+inglés y los cien verbos compuestos más usados. En la pantalla de juego se
+elige a cuál se juega, y las estadísticas los muestran por separado.</p>
+<p><strong>Los módulos son datos, no código.</strong> La aplicación lee <code>modulos.json</code>, y lo que
+aparezca allí lo instala. Añadir un idioma entero es publicar dos archivos:</p>
+<pre><code class="language-json">{
+  "id": "frances",
+  "nombre": "Francés",
+  "descripcion": "Vocabulario francés por frecuencia",
+  "archivo": "modulos/frances.txt",
+  "version": 1
+}
+</code></pre>
+<p>y el <code>modulos/frances.txt</code> con el mismo formato de siempre. Quien tenga la
+aplicación instalada lo recibe al pulsar Actualizar. <strong>Nadie reinstala nada.</strong></p>
+<p>Para publicar contenido nuevo de un módulo que ya existe, basta subir su
+<code>version</code> en el índice: la aplicación compara y solo baja lo que ha cambiado.</p>
+<p>El progreso se guarda por módulo y por posición en la lista de frecuencia, así
+que actualizar el contenido no cuesta lo aprendido.</p>
+<h2 id="el-diccionario">El diccionario</h2>
+<p>6780 palabras, ordenadas por frecuencia real de uso. Se arman cruzando dos
+fuentes con <code>tools/construir_diccionario.py</code>:</p>
+<pre><code class="language-bash">./tools/descargar_fuente.sh          # volcado bilingüe, 5,7 MB, no va en el repo
+python3 tools/construir_diccionario.py
+</code></pre>
+<p>Escribe <code>app/src/main/assets/words.txt</code>. Los lotes revisados a mano en
+<code>tools/respuestas/</code> tienen prioridad sobre lo automático.</p>
+<p>El nivel MCER no sale de ninguna fuente: se deduce del puesto en la lista de
+frecuencia. Es una aproximación, no una medida.</p>
+<h3 id="actualizar-desde-la-aplicación">Actualizar desde la aplicación</h3>
+<p>El botón de Ajustes busca las dos cosas que pueden cambiar.</p>
+<p><strong>Los módulos</strong>: descarga el índice publicado e instala lo que haya cambiado,
+incluidos módulos que no existían cuando se instaló la aplicación. El progreso
+no se toca: vive en otra tabla y se reenlaza por módulo y posición.</p>
+<p><strong>La propia aplicación</strong>: consulta la última publicación, y si su etiqueta es
+mayor que el <code>versionCode</code> instalado, descarga el APK y abre el instalador.</p>
+<p>Lo que no puede hacer es instalarse sola. Android reserva la instalación
+silenciosa a las aplicaciones del sistema firmadas con la clave de plataforma,
+al administrador de una instalación gestionada, o a un móvil con root. No es un
+permiso que se pueda pedir, y existe para que una aplicación no instale cosas a
+espaldas de quien la usa. Lo que sí hace es dejarlo todo descargado para que
+baste un toque, y la primera vez hay que concederle “Instalar apps
+desconocidas”.</p>
+<p>Cada compilación de <code>main</code> publica una versión etiquetada con el número de
+ejecución, que es también el <code>versionCode</code> del APK. Esa es la comparación.</p>
+<p><strong>Requiere que el repositorio sea público.</strong> GitHub sirve los archivos en crudo
+y los de las publicaciones de repositorios privados solo con credenciales, y un
+token dentro del APK está publicado de hecho: cualquiera puede extraerlo del
+archivo instalado.</p>
+<h3 id="formato">Formato</h3>
+<pre><code>rank|en|lemma|pos|es|es_alt|cefr|hint
+88|bank|bank|noun|banco|entidad bancaria|A2|financial institution
+</code></pre>
+<p><code>rank</code> es la posición en la lista de frecuencia y el motor la usa para elegir
+distractores, así que no es solo un identificador. <code>hint</code> desambigua las
+palabras con varios significados y se muestra bajo la pregunta.</p>
+<h2 id="origen-de-las-palabras">Origen de las palabras</h2>
+<p>Frecuencia: OpenSubtitles 2018, de
+<a href="https://github.com/hermitdave/FrequencyWords" target="_blank" rel="noopener">hermitdave/FrequencyWords</a>,
+filtrada a palabras alfabéticas. Refleja inglés hablado, que es lo que interesa
+para aprender, en vez de frecuencia de corpus web.</p>
+<p>Traducciones: volcado bilingüe de
+<a href="https://github.com/mananoreboton/en-es-en-Dic" target="_blank" rel="noopener">mananoreboton/en-es-en-Dic</a>,
+cuyo contenido procede de Wiktionary.</p>
+<p><strong>Ese repositorio no declara licencia</strong>, y sin licencia explícita se aplican
+todos los derechos reservados por defecto. Para uso personal no hay problema;
+para distribuir la aplicación, y mucho menos para cobrar por ella, haría falta
+rehacer el diccionario desde una fuente cuyos términos estén claros —el volcado
+de Wiktionary directamente, que es CC BY-SA y obliga a atribuir y a mantener la
+misma licencia— o generarlo de cero.</p>
+<p>La lista de frecuencia sí trae licencia MIT, aunque sus datos derivan de
+subtítulos de OpenSubtitles, cuyos términos son cosa aparte.</p>
+<p>Las traducciones <strong>no están revisadas una a una</strong>. Para uso personal va sobrado;
+antes de publicar la aplicación habría que repasarlas.</p>

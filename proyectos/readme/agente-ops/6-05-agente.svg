@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 821 581" width="821" role="img" aria-label="python -m src.hito5_agente">
+<rect width="821" height="581" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M0 34h821" stroke="#30363d"/>
+<circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
+<text x="410.5" y="22" text-anchor="middle" fill="#8b949e" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="12">python -m src.hito5_agente</text>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,Liberation Mono,monospace" font-size="13" xml:space="preserve">
+<text x="18" y="52" fill="#7ee787" font-weight="600">$ python -m src.hito5_agente</text>
+<text x="18" y="71" fill="#e6edf3">======================================================================</text>
+<text x="18" y="90" fill="#e6edf3">👤 Usuario: Un usuario reporta error 809 en la VPN. Comprueba cómo está el servicio strongswan y dime</text>
+<text x="18" y="109" fill="#e6edf3">   qué dice el manual que debemos hacer.</text>
+<text x="18" y="128" fill="#e6edf3">🛠️  El agente decidió llamar a: verificar_estado_servicio({'nombre_servicio': 'strongswan'})</text>
+<text x="18" y="147" fill="#e6edf3">🛠️  El agente decidió llamar a: consultar_runbooks({'consulta': 'error 809 VPN'})</text>
+<text x="18" y="166" fill="#e6edf3">📦 Resultado herramienta (verificar_estado_servicio): Estado de strongswan: failed (exit-code 1) -</text>
+<text x="18" y="185" fill="#e6edf3">  Último reinicio hace 14 minutos...</text>
+<text x="18" y="204" fill="#e6edf3">📦 Resultado herramienta (consultar_runbooks): [data/runbooks/red_vpn.md]: # Protocolo de</text>
+<text x="18" y="223" fill="#e6edf3">  Recuperación de VPN Corporativa (IPsec)...</text>
+<text x="18" y="242" fill="#e6edf3">🤖 Respuesta final (36.21 s):</text>
+<text x="18" y="261" fill="#e6edf3">El servicio `strongswan` se encuentra en estado **failed (exit-code 1)**, lo cual es consistente con</text>
+<text x="18" y="280" fill="#e6edf3">   el error reportado.</text>
+<text x="18" y="299" fill="#e6edf3">Según el manual (`[data/runbooks/red_vpn.md]`), el **error 809** [...] suele deberse a:</text>
+<text x="18" y="318" fill="#e6edf3">1.  Un bloqueo en el puerto **UDP 4500** del firewall perimetral.</text>
+<text x="18" y="337" fill="#e6edf3">2.  La caída del demonio local (`strongswan`).</text>
+<text x="18" y="356" fill="#e6edf3">[...]</text>
+<text x="18" y="394" fill="#e6edf3">======================================================================</text>
+<text x="18" y="413" fill="#e6edf3">👤 Usuario: El servidor de correo Exchange está rechazando todos los envíos por certificado caducado.</text>
+<text x="18" y="432" fill="#e6edf3">   No tenemos acceso a ese servidor, escálalo con prioridad alta al equipo de Sistemas.</text>
+<text x="18" y="451" fill="#e6edf3">🛠️  El agente decidió llamar a: escalar_incidencia({'equipo': 'Sistemas', 'prioridad': 'Alta',</text>
+<text x="18" y="470" fill="#e6edf3">  'resumen': 'Servidor de correo Exchange rechazando envíos por certificado caducado. [...]'})</text>
+<text x="18" y="489" fill="#e6edf3">📦 Resultado herramienta (escalar_incidencia): TICKET ESCALADO CORRECTAMENTE -&gt; ID: INC-9042 |</text>
+<text x="18" y="508" fill="#e6edf3">  Equipo: Sistemas | Prioridad: ALTA | ...</text>
+<text x="18" y="527" fill="#e6edf3">🤖 Respuesta final (6.22 s):</text>
+<text x="18" y="546" fill="#e6edf3">Incidencia escalada con prioridad Alta al equipo de Sistemas. El ticket generado es INC-9042.</text>
+</g></svg>

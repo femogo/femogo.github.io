@@ -1,0 +1,213 @@
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/fabrica-video-narrado/0-banner.png" alt="Pipeline de vídeo"></p>
+<h1 id="pipeline--de-una-crónica-en-prosa-a-un-vídeo-narrado">Pipeline — de una crónica en prosa a un vídeo narrado</h1>
+<p>Se le da un texto —la crónica de una partida, un artículo, un relato— y devuelve
+un <strong>vídeo montado</strong>: voz sintetizada, imágenes generadas que ilustran lo que se
+cuenta en cada momento, subtítulos sincronizados palabra a palabra, transiciones
+y codificación final.</p>
+<p>Once fases, cada una con checkpoint. Todo el cómputo en local, en un contenedor
+LXC de Proxmox con una <strong>RTX 4060 de 8 GB</strong>.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/fabrica-video-narrado/1-demo-video-narrado.gif" alt="Fragmento de un vídeo generado"></p>
+<blockquote>
+<h3 id="este-código-lo-escribió-una-ia">Este código lo escribió una IA</h3>
+<p>No escribí ni una línea de este repositorio. Lo escribió <strong>Claude</strong>,
+dirigido por mí a lo largo de varias sesiones. Yo puse el objetivo, las
+restricciones que no se negocian y el criterio de cuándo algo estaba mal; la
+IA puso el código.</p>
+<p>La crónica de la construcción, <strong>narrada por la propia IA</strong> —con los errores
+que cometió y lo que hubo que tirar—, está en
+<a href="https://github.com/femogo/fabrica-video-narrado/blob/HEAD/docs/COMO-SE-CONSTRUYO.md" target="_blank" rel="noopener">docs/COMO-SE-CONSTRUYO.md</a>.</p>
+<p>Uno de los seis proyectos de
+<a href="https://github.com/femogo/laboratorio-ia-local" target="_blank" rel="noopener">laboratorio-ia-local</a>.</p>
+</blockquote>
+<hr>
+<h2 id="ver-el-resultado">Ver el resultado</h2>
+<p>Dos salidas reales del sistema, sin edición posterior
+(<a href="https://github.com/femogo/fabrica-video-narrado/blob/HEAD/docs/ejemplos" target="_blank" rel="noopener"><code>docs/ejemplos/</code></a>):</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Muestra</th><th>Formato</th></tr></thead><tbody><tr><td><a href="https://github.com/femogo/fabrica-video-narrado/blob/HEAD/docs/ejemplos/largo-16-9-extracto.mp4" target="_blank" rel="noopener"><code>largo-16-9-extracto.mp4</code></a></td><td>Extracto de un vídeo de 4,6 min en 1920×1080</td></tr><tr><td><a href="https://github.com/femogo/fabrica-video-narrado/blob/HEAD/docs/ejemplos/corto-9-16.mp4" target="_blank" rel="noopener"><code>corto-9-16.mp4</code></a></td><td>Corto vertical completo, 1080×1920</td></tr></tbody></table></div>
+<hr>
+<h2 id="las-once-fases">Las once fases</h2>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/fabrica-video-narrado/mermaid-0.svg" class="diag" style="--w:2088px" alt="Diagrama"></p>
+<p>Cada fase deja checkpoint y artefactos en <code>data/tasks/&#x3C;id>/</code>. Se puede <strong>reanudar
+desde cualquiera</strong> sin repetir lo anterior.</p>
+<hr>
+<h2 id="tres-decisiones-que-hacen-que-el-resultado-se-sostenga">Tres decisiones que hacen que el resultado se sostenga</h2>
+<h3 id="los-subtítulos-muestran-el-guion-no-la-transcripción">Los subtítulos muestran el guion, no la transcripción</h3>
+<p>Whisper transcribe la voz sintetizada con <code>word_timestamps=True</code>, pero las
+palabras que aparecen en pantalla son <strong>las del guion original</strong>, alineadas por
+<code>difflib</code>. Whisper sólo aporta el <em>timing</em>.</p>
+<p>Motivo: si el TTS pronuncia mal una palabra o la transcripción falla, el error se
+oye pero <strong>nunca se escribe</strong>. Un subtítulo equivocado es mucho más visible que
+una sílaba rara.</p>
+<h3 id="la-voz-se-verifica-a-sí-misma">La voz se verifica a sí misma</h3>
+<p>Tras sintetizar cada escena con XTTS v2, whisper la transcribe y la compara con
+el texto de origen. Si la similitud baja de <strong>0,90</strong>, se re-sintetiza hasta tres
+veces y se queda con el mejor intento.</p>
+<p>Además se añade puntuación final al texto si falta, porque sin ella XTTS alucina
+—convierte «control» en «controló»—. Eso no se dedujo: se descubrió escuchando.</p>
+<h3 id="la-obsolescencia-se-propaga-aguas-abajo">La obsolescencia se propaga aguas abajo</h3>
+<p>Cada fase declara de qué parte de la configuración depende. Si se cambia el
+estilo de subtítulos, el sistema marca como obsoletas <code>subtitles → edit → render → metadata → publish</code> y <strong>deja intactas</strong> <code>voice</code> e <code>images</code>, que son las caras.
+La interfaz sugiere «▶ desde aquí».</p>
+<p>También se pueden <strong>anclar</strong> artefactos por escena: subir un audio propio o
+sustituir las imágenes de una escena concreta. Las escenas ancladas se saltan en
+la generación y sobreviven a una ejecución completa.</p>
+<hr>
+<h2 id="pantallas">Pantallas</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/fabrica-video-narrado/2-01-dashboard.png" alt="Dashboard"></td><td><img loading="lazy" decoding="async" src="/proyectos/readme/fabrica-video-narrado/3-02-nueva-tarea.png" alt="Nueva tarea"></td></tr><tr><td><strong>Dashboard</strong> — estado de cada servicio (ComfyUI, Ollama, XTTS, Whisper, NVENC), cola, borradores e historial. Abajo a la izquierda, la VRAM en tiempo real.</td><td><strong>Crear tarea</strong> — desde plantilla o con el JSON completo.</td></tr><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/fabrica-video-narrado/4-03-plantillas.png" alt="Plantillas"></td><td><img loading="lazy" decoding="async" src="/proyectos/readme/fabrica-video-narrado/5-04-video-lab.png" alt="Video Lab"></td></tr><tr><td><strong>Plantillas</strong> — configuraciones guardadas por tipo de vídeo.</td><td><strong>Video Lab</strong> — generación directa imagen/prompt → vídeo, aparte del pipeline.</td></tr></tbody></table></div>
+<hr>
+<h2 id="perfiles-de-canal">Perfiles de canal</h2>
+<p>El perfil fija a la vez resolución de render, resolución de generación, estilo de
+subtítulo y presupuesto de palabras. No se editan esos valores por separado:
+descuadrarlos es la forma más rápida de obtener un vídeo con la voz sin caber en
+la escena.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Perfil</th><th>Formato</th><th>Duración objetivo</th></tr></thead><tbody><tr><td><code>largo_16_9</code></td><td>1920×1080</td><td>~4,5 min</td></tr><tr><td><code>corto_9_16</code></td><td>1080×1920</td><td>~70 s</td></tr><tr><td><code>cuadrado_1_1</code></td><td>1080×1080</td><td>~2 min</td></tr></tbody></table></div>
+<hr>
+<h2 id="rendimiento-medido">Rendimiento medido</h2>
+<p>En la RTX 4060 de 8 GB, para un vídeo de 30 s con 4 escenas y 5 imágenes:
+<strong>3–5 minutos en total</strong>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th>Fase</th><th>Tiempo</th></tr></thead><tbody><tr><td>LLM (prompts + metadatos)</td><td>30–60 s</td></tr><tr><td>XTTS, 4 escenas</td><td>60–90 s (+1 min la primera carga)</td></tr><tr><td>SDXL, 5 imágenes</td><td>60–90 s</td></tr><tr><td>Whisper</td><td>~10 s</td></tr><tr><td>Edición y render</td><td>~30 s</td></tr></tbody></table></div>
+<p>La caché de imágenes indexa por prompt + checkpoint + parámetros, así que
+reejecutar una tarea parecida es mucho más rápido. Cada fase libera la VRAM al
+terminar (<code>POST /free</code> a ComfyUI, descarga de modelos TTS): con 8 GB no caben dos
+modelos a la vez.</p>
+<hr>
+<h2 id="modo-mock">Modo mock</h2>
+<p>Con <code>pipeline.mock_when_unavailable: true</code>, si ComfyUI, XTTS, Whisper u Ollama no
+están disponibles, la fase usa un sustituto —imagen generada con PIL, silencio,
+timing estimado, textos genéricos— en lugar de fallar, y lo marca en los logs y
+en el resumen.</p>
+<p>Permite recorrer el pipeline entero sin GPU para depurar el montaje.</p>
+<hr>
+<h2 id="uso">Uso</h2>
+<pre><code class="language-bash">./install.sh --ml      # dependencias + XTTS v2 y faster-whisper (~6 GB)
+./run.sh               # interfaz y API en http://localhost:8090
+</code></pre>
+<p>Para generación real hacen falta <strong>ComfyUI</strong> (8188) y <strong>Ollama</strong> (11434).</p>
+<p>Desde la línea de órdenes, y sin tocar la GPU:</p>
+<pre><code class="language-bash">./venv/bin/python -m backend.cli guionizar data/cronicas/partida.txt --prompts
+</code></pre>
+<p>Genera el guion y todos los prompts en segundos, en vez de los ~25 minutos que
+cuesta el vídeo completo. Se revisa <code>guion.json</code>, se corrige a mano y sólo
+entonces se lanza:</p>
+<pre><code class="language-bash">./venv/bin/python -m backend.cli generar data/cronicas/partida.txt --perfil largo_16_9
+</code></pre>
+<p>El recorrido completo está en <a href="https://github.com/femogo/fabrica-video-narrado/blob/HEAD/docs/TUTORIAL.md" target="_blank" rel="noopener">docs/TUTORIAL.md</a>.</p>
+<hr>
+<h2 id="estructura">Estructura</h2>
+<pre><code>backend/app/botc/       dominio: scripts, guion, estilo, planos
+backend/app/pipeline/   runner + las once fases
+backend/app/providers/  comfyui · ollama · tts · whisper · gpu · música · publish
+backend/cli.py          línea de órdenes
+frontend/               React + Vite
+data/                   scripts, crónicas, tareas, caché, settings.json
+</code></pre>
+<hr>
+<h2 id="estado">Estado</h2>
+<p>Funciona de principio a fin y se ha usado: hay 46 tareas completadas en el
+historial. El caso de uso concreto es resumir partidas de <em>Blood on the
+Clocktower</em>, pero la entrada es texto plano y el dominio está aislado en
+<code>backend/app/botc/</code>.</p>
+<p>Lo que no hace: la fase <code>music</code> es un stub (vídeo sin música) y <code>publish</code> escribe
+el paquete listo para subir pero no sube nada — falta conectar credenciales de
+plataforma.</p>
+<p><code>DOCUMENTACION.md</code> y <code>TUTORIAL.md</code> en la raíz describen un caso de uso anterior
+—una fábrica de vídeos cortos— y se conservan como referencia histórica; la
+sección de Video Lab sigue vigente.</p>
+<h2 id="licencia">Licencia</h2>
+<p><a href="https://github.com/femogo/fabrica-video-narrado/blob/HEAD/LICENSE" target="_blank" rel="noopener">MIT</a>.</p>

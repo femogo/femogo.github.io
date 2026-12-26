@@ -1,0 +1,199 @@
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/0-banner.png" alt="Trading algorítmico"></p>
+<h1 id="plataforma-personal-de-trading-algorítmico-cripto">Plataforma personal de trading algorítmico cripto</h1>
+<p>Backtesting, validación walk-forward y simulación en papel de estrategias sobre
+mercado spot de criptomonedas. Monolito modular en Python, autoalojado, sin
+dependencias de servicios de pago.</p>
+<p>El objetivo del proyecto no era encontrar una estrategia ganadora. Era
+<strong>construir la máquina que impide engañarse a uno mismo</strong>: la que dice «esto que
+te ha salido no se distingue del azar» antes de que te lo creas.</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/1-demo-dashboard.gif" alt="El panel en marcha"></p>
+<blockquote>
+<h3 id="este-código-lo-escribió-una-ia">Este código lo escribió una IA</h3>
+<p>No escribí ni una línea de este repositorio. Lo escribió <strong>Claude</strong>,
+dirigido por mí a lo largo de una decena de sesiones. Yo puse el objetivo,
+las restricciones que no se negocian y el criterio de cuándo algo estaba
+mal; la IA puso el código.</p>
+<p>La crónica de la construcción, <strong>narrada por la propia IA</strong> —con los errores
+que cometió y lo que hubo que tirar—, está en
+<a href="https://github.com/femogo/trading-algoritmico/blob/HEAD/docs/COMO-SE-CONSTRUYO.md" target="_blank" rel="noopener">docs/COMO-SE-CONSTRUYO.md</a>.</p>
+<p>Uno de los seis proyectos de
+<a href="https://github.com/femogo/laboratorio-ia-local" target="_blank" rel="noopener">laboratorio-ia-local</a>.</p>
+</blockquote>
+<hr>
+<h2 id="el-problema-que-resuelve">El problema que resuelve</h2>
+<p>Cualquiera puede encontrar una estrategia con un Sharpe de 2 si prueba
+suficientes combinaciones de parámetros. El backtest siempre acaba diciendo que
+sí. Lo difícil es saber cuánto de ese resultado es señal y cuánto es haber
+mirado los datos demasiadas veces.</p>
+<p>Este es el informe real de una de las estrategias del repositorio:</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/2-08-informe-walkforward.png" alt="Informe walk-forward"></p>
+<blockquote>
+<p>⚠ Con 120 configuraciones probadas en esta familia, el umbral de ruido
+(E[max] bajo H0) es ≈ 2.59 y el t-estadístico del Sharpe OOS es 0.04: <strong>NO se
+distingue de azar. Sospecha sobreajuste por selección.</strong></p>
+</blockquote>
+<p>El sistema cuenta cuántas configuraciones se han probado por familia de
+estrategia, calcula el máximo Sharpe esperable bajo la hipótesis nula por puro
+azar, y lo compara con el que has obtenido. Si no supera el ruido, lo dice en
+rojo en la cabecera del informe. <strong>Siempre</strong>, no como opción.</p>
+<hr>
+<h2 id="reglas-que-el-código-verifica-no-promete">Reglas que el código verifica, no promete</h2>
+<p>Cada una tiene su test. Son las que hacen que el resto sea creíble.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th></th><th>Regla</th><th>Cómo se verifica</th></tr></thead><tbody><tr><td><strong>Anti-lookahead</strong></td><td>Toda la lógica de <em>shift</em>, <em>warmup</em> y alineación multi-marco vive <strong>sólo</strong> en el compilador de specs. Las velas de marco superior son visibles únicamente tras cerrar. Los fills usan el precio de la vela <strong>siguiente</strong> a la señal.</td><td>Un <strong>test canario</strong>: una estrategia que mira deliberadamente la vela <code>t+1</code> debe fallar. Si pasa, el motor tiene fuga de futuro.</td></tr><tr><td><strong>Anti-overfitting</strong></td><td>Walk-forward obligatorio para promocionar una estrategia. Splits train/val/test con <em>purge</em> y <em>embargo</em>. El test set se consume <strong>una vez</strong> por familia.</td><td>Todo run queda en un <code>ExperimentLog</code> con el contador de trials de su familia, y el informe lo muestra siempre.</td></tr><tr><td><strong>Trading real apagado</strong></td><td><code>LIVE_TRADING_ENABLED=false</code> por defecto. Con el flag en false el puerto real <strong>no es construible</strong>: el constructor lanza.</td><td>Test de ejecución. Ningún camino del código puede enviar una orden sin flag activo, estado <code>live</code> y límites configurados.</td></tr><tr><td><strong>Kill switch</strong></td><td>Un fichero centinela (<code>var/KILL</code>) bloquea todo arranque hasta re-armado manual. Al dispararse, cancela órdenes y aplana posiciones a mercado.</td><td>Test de ejecución.</td></tr><tr><td><strong>Límites duros</strong></td><td>Pérdida diaria máx. 2 %, drawdown total máx. 10 %, posición máx. 20 % del equity. Nunca pueden quedar sin valor.</td><td>Defaults en config, verificados en tests.</td></tr><tr><td><strong>El LLM no toca la ejecución</strong></td><td><code>paper/</code> y <code>execution/</code> no importan <code>llm/</code>. El LLM genera specs JSON validadas y explica informes; <strong>no optimiza parámetros</strong> —de eso se encarga Optuna—.</td><td>Test de arquitectura con <strong>import-linter</strong>.</td></tr><tr><td><strong>Nada de <code>eval</code></strong></td><td>Las condiciones son AST en JSON con un enum cerrado de operadores; los indicadores salen de una lista blanca. La vía Python corre en subproceso con límites y nunca se promociona sin revisión humana.</td><td>Test de estrategias.</td></tr><tr><td><strong>Credenciales fuera del árbol</strong></td><td><code>.env</code> con permisos 0600 en <code>/opt/trading-secrets/</code>, cargado sólo por <code>execution/</code>. Claves sin permiso de retirada y con IP whitelist.</td><td><code>.gitignore</code> cubre <code>*.env</code> y <code>var/</code>. El adaptador comprueba al arrancar que la retirada está desactivada; si no, se niega a operar.</td></tr></tbody></table></div>
+<p><strong>169 tests</strong> en 21 ficheros.</p>
+<hr>
+<h2 id="máquina-de-estados">Máquina de estados</h2>
+<p>Una estrategia no llega a dinero real por accidente:</p>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/mermaid-0.svg" class="diag" style="--w:460px" alt="Diagrama"></p>
+<hr>
+<h2 id="arquitectura">Arquitectura</h2>
+<p><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/mermaid-1.svg" class="diag" style="--w:2047px" alt="Diagrama"></p>
+<hr>
+<h2 id="pantallas">Pantallas</h2>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="tabla-scroll"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/3-01-panel.png" alt="Panel"></td><td><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/4-02-estrategias.png" alt="Estrategias"></td></tr><tr><td><strong>Inicio</strong> — lo que está simulando ahora mismo, con retorno, operaciones y aviso si los datos van atrasados.</td><td><strong>Estrategias</strong> — el catálogo con su estado en la máquina.</td></tr><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/5-05-embudo.png" alt="Embudo"></td><td><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/6-06-regimen.png" alt="Régimen"></td></tr><tr><td><strong>Variantes</strong> — el embudo de cribado: cuántas configuraciones sobreviven a cada filtro.</td><td><strong>Régimen</strong> — comportamiento según el estado del mercado (tendencia, rango, volatilidad).</td></tr><tr><td><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/7-07-informes.png" alt="Informes"></td><td><img loading="lazy" decoding="async" src="/proyectos/readme/trading-algoritmico/8-03-estrategia-detalle.png" alt="Detalle"></td></tr><tr><td><strong>Informes</strong> — los HTML generados por cada walk-forward.</td><td><strong>Detalle</strong> — parámetros, métricas y ventanas de una estrategia.</td></tr></tbody></table></div>
+<p>El dashboard es <strong>de sólo lectura</strong>: no se opera desde el navegador.</p>
+<hr>
+<h2 id="decisiones-cerradas">Decisiones cerradas</h2>
+<p>Fijadas al empezar y no reabiertas, que es parte del ejercicio:</p>
+<ul>
+<li><strong>Spot only, USDT.</strong> Sin derivados, sin apalancamiento.</li>
+<li><strong>Universo de 8 pares</strong>, marcos de 15m, 1h, 4h y 1d.</li>
+<li><strong>Binance</strong> como fuente primaria, vía <code>ccxt</code> y sólo detrás de un puerto.</li>
+<li><strong>vectorbt</strong> como motor de backtest, detrás de <code>BacktestEngine</code>. No se escribe
+un motor propio.</li>
+<li><strong>Monolito modular</strong> con Protocols. Ni microservicios, ni framework web.</li>
+<li><strong>CLI + HTML.</strong> Typer para la línea de órdenes, informes en HTML estático.</li>
+</ul>
+<hr>
+<h2 id="uso">Uso</h2>
+<pre><code class="language-bash">uv sync
+uv run trading demo
+</code></pre>
+<p><code>demo</code> ejecuta la cadena completa: descarga BTC/USDT 1h de Binance → cachea en
+Parquet → carga la estrategia desde su spec JSON → backtest en vectorbt con
+comisiones y slippage → informe con Sharpe, drawdown máximo, profit factor y win
+rate. Es idempotente: re-ejecutar no vuelve a descargar.</p>
+<p>Editar un número en <code>strategies/specs/ema_cross.json</code> y relanzar cambia el
+resultado sin tocar código.</p>
+<pre><code class="language-bash">uv run trading walkforward strategies/specs/ema_cross.json   # ventanas móviles
+uv run trading web serve                  # dashboard de sólo lectura
+uv run pytest                             # 169 tests
+</code></pre>
+<p>El recorrido completo está en <a href="https://github.com/femogo/trading-algoritmico/blob/HEAD/docs/TUTORIAL.md" target="_blank" rel="noopener">docs/TUTORIAL.md</a>, y la
+operativa en <a href="https://github.com/femogo/trading-algoritmico/blob/HEAD/docs/RUNBOOK.md" target="_blank" rel="noopener">docs/RUNBOOK.md</a>.</p>
+<hr>
+<h2 id="estructura">Estructura</h2>
+<pre><code>src/trading/
+  core/          tipos frontera, configuración, utilidades de tiempo
+  data/          adaptadores de exchange, descarga, caché Parquet, auditoría
+  strategy/      compilador de specs, indicadores, señales, régimen
+  backtest/      motor, costes, métricas, splits, walk-forward, Sharpe deflacionado
+  optimize/      Optuna
+  experiments/   ExperimentLog — el contador de trials por familia
+  paper/         motor de simulación, planificador, reconciliación
+  execution/     puertos reales, kill switch, límites, credenciales
+  llm/           asistente y RAG (aislado del camino de ejecución)
+  reports/       informes de consola y HTML
+  web/           dashboard de sólo lectura
+strategies/
+  specs/         estrategias declarativas en JSON (sin código)
+  python/        estrategias en Python (subproceso con límites)
+tests/           169 tests, incluido el canario anti-lookahead
+docs/            RUNBOOK · TEORIA_TRADING · PLANTILLA
+</code></pre>
+<hr>
+<h2 id="estado-y-advertencia">Estado y advertencia</h2>
+<p>Proyecto <strong>personal, de investigación y aprendizaje</strong>. Funciona de principio a
+fin en backtest y en simulación en papel; hay dos estrategias corriendo en paper
+como servicios systemd.</p>
+<p><strong>Nunca ha operado con dinero real, y el repositorio se publica con el trading
+real deshabilitado.</strong> Ninguna de las estrategias incluidas ha superado el umbral
+de significancia estadística: el propio sistema las marca como indistinguibles
+del azar, que es exactamente para lo que se construyó.</p>
+<p>Esto no es asesoramiento financiero ni una estrategia rentable. Es la
+infraestructura para evaluarlas con honestidad.</p>
+<h2 id="licencia">Licencia</h2>
+<p><a href="https://github.com/femogo/trading-algoritmico/blob/HEAD/LICENSE" target="_blank" rel="noopener">MIT</a>.</p>
